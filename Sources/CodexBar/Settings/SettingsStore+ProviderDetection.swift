@@ -111,7 +111,6 @@ extension SettingsStore {
         let environment = probe.environment
         let loginPATH = probe.loginPATH()
         let home = probe.homeDirectory.path
-        // Provider-specific by design: detection reads each provider's installed app, CLI, or credential artifact.
         let codexCLIInstalled = BinaryLocator.resolveCodexBinary(
             env: environment,
             loginPATH: loginPATH,
@@ -174,6 +173,7 @@ extension SettingsStore {
                 "antigravityRunning": antigravityRunning ? "1" : "0",
                 "antigravityLoggedIn": antigravityLoggedIn ? "1" : "0",
             ])
+        // Provider-specific by design: detection updates only these four probed provider enablement entries.
         logger.info(
             "Provider detection enablement",
             metadata: [

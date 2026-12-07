@@ -273,6 +273,7 @@ final class SettingsStore {
         CachedCodexAccountReconciliationSnapshot?
     @ObservationIgnored var cachedCodexAccountMenuProjection: CachedCodexAccountMenuProjection?
     @ObservationIgnored var codexAccountReconciliationGeneration: UInt = 0
+    @ObservationIgnored var providerDetectionGeneration: UInt64 = 0
     #if DEBUG
     @ObservationIgnored var _test_configPersistenceUsesDebounce = false
     @ObservationIgnored var _test_codexAccountSnapshotLoader:

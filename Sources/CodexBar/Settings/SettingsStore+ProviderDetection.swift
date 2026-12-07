@@ -83,6 +83,8 @@ extension SettingsStore {
     @discardableResult
     func runInitialProviderDetectionIfNeeded(force: Bool = false) -> Task<Void, Never>? {
         guard force || !self.providerDetectionCompleted else { return nil }
+        self.providerDetectionGeneration &+= 1
+        let expectedGeneration = self.providerDetectionGeneration
         let captureLoginShellPath = self.providerDetectionProbe.captureLoginShellPath
         return Task { @MainActor [weak self] in
             await withCheckedContinuation { continuation in
@@ -90,12 +92,20 @@ extension SettingsStore {
                     continuation.resume()
                 }
             }
-            await self?.applyProviderDetection(force: force)
+            await self?.applyProviderDetection(force: force, expectedGeneration: expectedGeneration)
         }
     }
 
     func applyProviderDetection(force: Bool = false) async {
         guard force || !self.providerDetectionCompleted else { return }
+        self.providerDetectionGeneration &+= 1
+        await self.applyProviderDetection(force: force, expectedGeneration: self.providerDetectionGeneration)
+    }
+
+    private func applyProviderDetection(force: Bool, expectedGeneration: UInt64) async {
+        guard expectedGeneration == self.providerDetectionGeneration,
+              force || !self.providerDetectionCompleted
+        else { return }
         let probe = self.providerDetectionProbe
         let fileManager = probe.fileManager
         let environment = probe.environment
@@ -135,7 +145,9 @@ extension SettingsStore {
             fileManager: fileManager,
             home: home) != nil
         let antigravityRunning = await probe.isAntigravityRunning()
-        guard force || !self.providerDetectionCompleted else { return }
+        guard expectedGeneration == self.providerDetectionGeneration,
+              force || !self.providerDetectionCompleted
+        else { return }
         let antigravityLoggedIn = fileManager.fileExists(
             atPath: self.antigravityOAuthCredentialsStore.fileURL.path)
         let logger = CodexBarLog.logger(LogCategories.providerDetection)

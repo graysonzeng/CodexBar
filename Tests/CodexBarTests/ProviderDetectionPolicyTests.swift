@@ -250,6 +250,184 @@ struct SettingsStoreProviderDetectionTests {
         #expect(settings.config.providerConfig(for: .codex)?.enabled == true)
     }
 
+    @Test
+    func `overlapping rerunProviderDetection lets newer run win and preserves unrelated providers`() async {
+        let home = URL(fileURLWithPath: "/synthetic/provider-detection-overlap", isDirectory: true)
+        let settings = self.makeSettingsStore(
+            suiteName: "ProviderDetection-overlap",
+            home: home,
+            providerDetectionCompleted: true,
+            initialEnabled: [.codex, .cursor])
+
+        let run1Gate = AsyncBoolGate()
+        settings._test_providerDetectionProbe = self.makeProbe(
+            home: home,
+            executables: ["/opt/homebrew/bin/claude"],
+            isAntigravityRunning: { await run1Gate.wait() })
+
+        let run1 = settings.rerunProviderDetection()
+        #expect(run1 != nil)
+        await run1Gate.waitUntilEntered()
+
+        // No-op force: false calls while completed must not invalidate the in-flight forced rerun.
+        #expect(settings.runInitialProviderDetectionIfNeeded() == nil)
+        await settings.applyProviderDetection()
+
+        settings._test_providerDetectionProbe = self.makeProbe(
+            home: home,
+            executables: [home.appendingPathComponent(".local/bin/agy").path],
+            isAntigravityRunning: { false })
+
+        let run2 = settings.rerunProviderDetection()
+        #expect(run2 != nil)
+        await run2?.value
+
+        #expect(settings.config.providerConfig(for: .antigravity)?.enabled == true)
+        #expect(settings.config.providerConfig(for: .claude)?.enabled == false)
+        #expect(settings.config.providerConfig(for: .cursor)?.enabled == true)
+
+        run1Gate.resume(returning: false)
+        await run1?.value
+
+        #expect(settings.providerDetectionCompleted)
+        #expect(settings.config.providerConfig(for: .antigravity)?.enabled == true)
+        #expect(settings.config.providerConfig(for: .claude)?.enabled == false)
+        #expect(settings.config.providerConfig(for: .codex)?.enabled == false)
+        #expect(settings.config.providerConfig(for: .cursor)?.enabled == true)
+    }
+
+    @Test
+    func `noop non-forced detection after completion does not cancel an in-flight rerun`() async {
+        let home = URL(fileURLWithPath: "/synthetic/provider-detection-noop-inflight", isDirectory: true)
+        let settings = self.makeSettingsStore(
+            suiteName: "ProviderDetection-noop-inflight",
+            home: home,
+            providerDetectionCompleted: true,
+            initialEnabled: [.codex])
+
+        let runGate = AsyncBoolGate()
+        settings._test_providerDetectionProbe = self.makeProbe(
+            home: home,
+            executables: [home.appendingPathComponent(".local/bin/agy").path],
+            isAntigravityRunning: { await runGate.wait() })
+
+        let rerunTask = settings.rerunProviderDetection()
+        #expect(rerunTask != nil)
+        await runGate.waitUntilEntered()
+
+        #expect(settings.runInitialProviderDetectionIfNeeded() == nil)
+        await settings.applyProviderDetection()
+
+        runGate.resume(returning: false)
+        await rerunTask?.value
+
+        #expect(settings.config.providerConfig(for: .antigravity)?.enabled == true)
+        #expect(settings.config.providerConfig(for: .codex)?.enabled == false)
+    }
+
+    @Test
+    func `in-flight initial detection superseded by rerunProviderDetection does not prematurely complete or clobber`()
+        async
+    {
+        let home = URL(fileURLWithPath: "/synthetic/provider-detection-supersede", isDirectory: true)
+        let settings = self.makeSettingsStore(
+            suiteName: "ProviderDetection-supersede",
+            home: home,
+            providerDetectionCompleted: false,
+            initialEnabled: [.cursor])
+
+        let startupGate = AsyncBoolGate()
+        settings._test_providerDetectionProbe = self.makeProbe(
+            home: home,
+            executables: ["/opt/homebrew/bin/claude"],
+            isAntigravityRunning: { await startupGate.wait() })
+
+        let startupTask = settings.runInitialProviderDetectionIfNeeded()
+        #expect(startupTask != nil)
+        await startupGate.waitUntilEntered()
+
+        let rerunGate = AsyncBoolGate()
+        settings._test_providerDetectionProbe = self.makeProbe(
+            home: home,
+            executables: [home.appendingPathComponent(".local/bin/agy").path],
+            isAntigravityRunning: { await rerunGate.wait() })
+
+        let rerunTask = settings.rerunProviderDetection()
+        #expect(rerunTask != nil)
+        await rerunGate.waitUntilEntered()
+
+        startupGate.resume(returning: false)
+        await startupTask?.value
+
+        #expect(settings.providerDetectionCompleted == false)
+        #expect(settings.config.providerConfig(for: .claude)?.enabled == false)
+        #expect(settings.config.providerConfig(for: .cursor)?.enabled == true)
+
+        rerunGate.resume(returning: false)
+        await rerunTask?.value
+
+        #expect(settings.providerDetectionCompleted)
+        #expect(settings.config.providerConfig(for: .antigravity)?.enabled == true)
+        #expect(settings.config.providerConfig(for: .claude)?.enabled == false)
+        #expect(settings.config.providerConfig(for: .codex)?.enabled == false)
+        #expect(settings.config.providerConfig(for: .cursor)?.enabled == true)
+    }
+
+    @Test
+    func `superseded detection waiting on login shell capture skips duplicate probing`() async {
+        let home = URL(fileURLWithPath: "/synthetic/provider-detection-capture-supersede", isDirectory: true)
+        let settings = self.makeSettingsStore(
+            suiteName: "ProviderDetection-capture-supersede",
+            home: home,
+            providerDetectionCompleted: false,
+            initialEnabled: [.cursor])
+
+        var deferredCaptureCallback: (@Sendable ([String]?) -> Void)?
+        var startupProbeCalls = 0
+        var startupTask: Task<Void, Never>?
+        await withCheckedContinuation { enteredContinuation in
+            settings._test_providerDetectionProbe = ProviderDetectionProbe(
+                captureLoginShellPath: { onFinish in
+                    deferredCaptureCallback = onFinish
+                    enteredContinuation.resume()
+                },
+                environment: [:],
+                loginPATH: { nil },
+                commandV: { _, _, _, _ in nil },
+                aliasResolver: { _, _, _, _, _ in nil },
+                fileManager: ProviderDetectionMockFileManager(
+                    executables: ["/opt/homebrew/bin/claude"],
+                    existingFiles: []),
+                homeDirectory: home,
+                isClaudeDesktopInstalled: { false },
+                isAntigravityRunning: {
+                    startupProbeCalls += 1
+                    return false
+                })
+
+            startupTask = settings.runInitialProviderDetectionIfNeeded()
+        }
+        #expect(startupTask != nil)
+
+        settings._test_providerDetectionProbe = self.makeProbe(
+            home: home,
+            executables: [home.appendingPathComponent(".local/bin/agy").path],
+            isAntigravityRunning: { false })
+
+        let rerunTask = settings.rerunProviderDetection()
+        #expect(rerunTask != nil)
+        await rerunTask?.value
+
+        deferredCaptureCallback?(nil)
+        await startupTask?.value
+
+        #expect(startupProbeCalls == 0)
+        #expect(settings.providerDetectionCompleted)
+        #expect(settings.config.providerConfig(for: .antigravity)?.enabled == true)
+        #expect(settings.config.providerConfig(for: .claude)?.enabled == false)
+        #expect(settings.config.providerConfig(for: .cursor)?.enabled == true)
+    }
+
     private func makeSettingsStore(
         suiteName: String,
         home: URL,
@@ -332,5 +510,33 @@ private final class ProviderDetectionMockFileManager: FileManager {
 
     override func fileExists(atPath path: String) -> Bool {
         self.existingFiles.contains(path)
+    }
+}
+
+@MainActor
+private final class AsyncBoolGate {
+    private var continuation: CheckedContinuation<Bool, Never>?
+    private var enteredContinuation: CheckedContinuation<Void, Never>?
+    private var hasEntered = false
+
+    func wait() async -> Bool {
+        self.hasEntered = true
+        self.enteredContinuation?.resume()
+        self.enteredContinuation = nil
+        return await withCheckedContinuation { continuation in
+            self.continuation = continuation
+        }
+    }
+
+    func waitUntilEntered() async {
+        guard !self.hasEntered else { return }
+        await withCheckedContinuation { continuation in
+            self.enteredContinuation = continuation
+        }
+    }
+
+    func resume(returning value: Bool) {
+        self.continuation?.resume(returning: value)
+        self.continuation = nil
     }
 }

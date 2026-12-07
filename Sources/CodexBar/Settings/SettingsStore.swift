@@ -277,6 +277,7 @@ final class SettingsStore {
     @ObservationIgnored var _test_configPersistenceUsesDebounce = false
     @ObservationIgnored var _test_codexAccountSnapshotLoader:
         (@Sendable (CodexActiveSource) -> CodexAccountReconciliationSnapshot)?
+    @ObservationIgnored var _test_providerDetectionProbe: ProviderDetectionProbe?
     #endif
     @ObservationIgnored var mergedMenuLastSelectedWasOverviewStorage = false
     @ObservationIgnored var selectedMenuProviderRawStorage: String?
@@ -1171,7 +1172,8 @@ extension SettingsStore {
         }
     }
 
-    func rerunProviderDetection() {
+    @discardableResult
+    func rerunProviderDetection() -> Task<Void, Never>? {
         self.runInitialProviderDetectionIfNeeded(force: true)
     }
 }

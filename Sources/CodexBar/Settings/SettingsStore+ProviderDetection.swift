@@ -3,13 +3,15 @@ import CodexBarCore
 import Foundation
 
 enum ProviderDetectionPolicy {
-    struct Signals {
+    struct Signals: Equatable, Sendable {
         let codexCLIInstalled: Bool
         let claudeCLIInstalled: Bool
         let claudeDesktopInstalled: Bool
         let geminiCLIInstalled: Bool
         let geminiConfigured: Bool
-        let antigravityAvailable: Bool
+        let antigravityCLIInstalled: Bool
+        let antigravityRunning: Bool
+        let antigravityLoggedIn: Bool
     }
 
     static func enabledProviders(signals: Signals) -> Set<UsageProvider> {
@@ -24,7 +26,7 @@ enum ProviderDetectionPolicy {
         if signals.geminiCLIInstalled, signals.geminiConfigured {
             enabled.insert(.gemini)
         }
-        if signals.antigravityAvailable {
+        if signals.antigravityCLIInstalled || signals.antigravityRunning || signals.antigravityLoggedIn {
             enabled.insert(.antigravity)
         }
 
@@ -36,30 +38,106 @@ enum ProviderDetectionPolicy {
     }
 }
 
+@MainActor
+struct ProviderDetectionProbe {
+    let captureLoginShellPath: (@escaping @Sendable ([String]?) -> Void) -> Void
+    let environment: [String: String]
+    let loginPATH: () -> [String]?
+    let commandV: (String, String?, TimeInterval, FileManager) -> String?
+    let aliasResolver: (String, String?, TimeInterval, FileManager, String) -> String?
+    let fileManager: FileManager
+    let homeDirectory: URL
+    let isClaudeDesktopInstalled: () -> Bool
+    let isAntigravityRunning: () async -> Bool
+
+    static var live: Self {
+        Self(
+            captureLoginShellPath: { onFinish in
+                LoginShellPathCache.shared.captureOnce { paths in
+                    onFinish(paths)
+                }
+            },
+            environment: ProcessInfo.processInfo.environment,
+            loginPATH: { LoginShellPathCache.shared.current },
+            commandV: ShellCommandLocator.commandV,
+            aliasResolver: ShellCommandLocator.resolveAlias,
+            fileManager: .default,
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
+            isClaudeDesktopInstalled: {
+                NSWorkspace.shared.urlForApplication(
+                    withBundleIdentifier: "com.anthropic.claudefordesktop") != nil
+            },
+            isAntigravityRunning: { await AntigravityStatusProbe.isRunning() })
+    }
+}
+
 extension SettingsStore {
-    func runInitialProviderDetectionIfNeeded(force: Bool = false) {
-        guard force || !self.providerDetectionCompleted else { return }
-        LoginShellPathCache.shared.captureOnce { [weak self] _ in
-            Task { @MainActor in
-                await self?.applyProviderDetection()
+    private var providerDetectionProbe: ProviderDetectionProbe {
+        #if DEBUG
+        return self._test_providerDetectionProbe ?? .live
+        #else
+        return .live
+        #endif
+    }
+
+    @discardableResult
+    func runInitialProviderDetectionIfNeeded(force: Bool = false) -> Task<Void, Never>? {
+        guard force || !self.providerDetectionCompleted else { return nil }
+        let captureLoginShellPath = self.providerDetectionProbe.captureLoginShellPath
+        return Task { @MainActor [weak self] in
+            await withCheckedContinuation { continuation in
+                captureLoginShellPath { _ in
+                    continuation.resume()
+                }
             }
+            await self?.applyProviderDetection(force: force)
         }
     }
 
-    func applyProviderDetection() async {
-        guard !self.providerDetectionCompleted else { return }
+    func applyProviderDetection(force: Bool = false) async {
+        guard force || !self.providerDetectionCompleted else { return }
+        let probe = self.providerDetectionProbe
+        let fileManager = probe.fileManager
+        let environment = probe.environment
+        let loginPATH = probe.loginPATH()
+        let home = probe.homeDirectory.path
         // Provider-specific by design: detection reads each provider's installed app, CLI, or credential artifact.
-        let codexCLIInstalled = BinaryLocator.resolveCodexBinary() != nil
-        let claudeCLIInstalled = BinaryLocator.resolveClaudeBinary() != nil
-        let claudeDesktopInstalled = NSWorkspace.shared.urlForApplication(
-            withBundleIdentifier: "com.anthropic.claudefordesktop") != nil
-        let geminiCLIInstalled = BinaryLocator.resolveGeminiBinary() != nil
-        let geminiConfigured = FileManager.default.fileExists(
-            atPath: FileManager.default.homeDirectoryForCurrentUser
+        let codexCLIInstalled = BinaryLocator.resolveCodexBinary(
+            env: environment,
+            loginPATH: loginPATH,
+            commandV: probe.commandV,
+            aliasResolver: probe.aliasResolver,
+            fileManager: fileManager,
+            home: home) != nil
+        let claudeCLIInstalled = BinaryLocator.resolveClaudeBinary(
+            env: environment,
+            loginPATH: loginPATH,
+            commandV: probe.commandV,
+            aliasResolver: probe.aliasResolver,
+            fileManager: fileManager,
+            home: home) != nil
+        let claudeDesktopInstalled = probe.isClaudeDesktopInstalled()
+        let geminiCLIInstalled = BinaryLocator.resolveGeminiBinary(
+            env: environment,
+            loginPATH: loginPATH,
+            commandV: probe.commandV,
+            aliasResolver: probe.aliasResolver,
+            fileManager: fileManager,
+            home: home) != nil
+        let geminiConfigured = fileManager.fileExists(
+            atPath: probe.homeDirectory
                 .appendingPathComponent(".gemini/oauth_creds.json").path)
-        let antigravityRunning = await AntigravityStatusProbe.isRunning()
-        let antigravityLoggedIn = FileManager.default.fileExists(
-            atPath: AntigravityOAuthCredentialsStore().fileURL.path)
+        let antigravityCLIInstalled = BinaryLocator.resolveAntigravityBinary(
+            env: environment,
+            loginPATH: loginPATH,
+            commandV: probe.commandV,
+            aliasResolver: probe.aliasResolver,
+            fileManager: fileManager,
+            home: home) != nil
+        let antigravityRunning = await probe.isAntigravityRunning()
+        guard force || !self.providerDetectionCompleted else { return }
+        let antigravityLoggedIn = fileManager.fileExists(
+            atPath: self.antigravityOAuthCredentialsStore.fileURL.path)
         let logger = CodexBarLog.logger(LogCategories.providerDetection)
 
         let enabledProviders = ProviderDetectionPolicy.enabledProviders(signals: .init(
@@ -68,7 +146,9 @@ extension SettingsStore {
             claudeDesktopInstalled: claudeDesktopInstalled,
             geminiCLIInstalled: geminiCLIInstalled,
             geminiConfigured: geminiConfigured,
-            antigravityAvailable: antigravityRunning || antigravityLoggedIn))
+            antigravityCLIInstalled: antigravityCLIInstalled,
+            antigravityRunning: antigravityRunning,
+            antigravityLoggedIn: antigravityLoggedIn))
 
         logger.info(
             "Provider detection results",
@@ -78,6 +158,7 @@ extension SettingsStore {
                 "claudeDesktopInstalled": claudeDesktopInstalled ? "1" : "0",
                 "geminiCLIInstalled": geminiCLIInstalled ? "1" : "0",
                 "geminiConfigured": geminiConfigured ? "1" : "0",
+                "antigravityCLIInstalled": antigravityCLIInstalled ? "1" : "0",
                 "antigravityRunning": antigravityRunning ? "1" : "0",
                 "antigravityLoggedIn": antigravityLoggedIn ? "1" : "0",
             ])

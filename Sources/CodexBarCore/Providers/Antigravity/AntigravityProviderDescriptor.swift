@@ -2,14 +2,35 @@ import Foundation
 
 public enum AntigravityProviderDescriptor {
     public static let descriptor: ProviderDescriptor = Self.makeDescriptor()
-    private static let credentials = ProviderCredentialAdapter(tokenAccountSupport: TokenAccountSupport(
-        title: "Google accounts",
-        subtitle: "Store multiple Antigravity Google OAuth accounts for quick switching.",
-        placeholder: "Antigravity OAuth credentials JSON",
-        injection: .environment(key: AntigravityOAuthCredentialsStore.environmentCredentialsKey),
-        requiresManualCookieSource: false,
-        cookieName: nil,
-        passiveSourceModes: [.cli]))
+    private static let credentials = ProviderCredentialAdapter(
+        environmentProjections: [
+            ProviderCredentialEnvironmentProjection(
+                key: AntigravityProxyConfiguration.environmentKey,
+                precedence: .config,
+                value: { $0.sanitizedAntigravityProxyURL }),
+        ],
+        tokenAccountSupport: TokenAccountSupport(
+            title: "Google accounts",
+            subtitle: "Store multiple Antigravity Google OAuth accounts for quick switching.",
+            placeholder: "Antigravity OAuth credentials JSON",
+            injection: .environment(key: AntigravityOAuthCredentialsStore.environmentCredentialsKey),
+            requiresManualCookieSource: false,
+            cookieName: nil,
+            passiveSourceModes: [.cli]),
+        configValidator: { config in
+            guard let raw = config.sanitizedAntigravityProxyURL else { return [] }
+            do {
+                _ = try AntigravityProxyConfiguration.parse(raw)
+                return []
+            } catch {
+                return [CodexBarConfigIssue(
+                    severity: .error,
+                    provider: .antigravity,
+                    field: "antigravityProxyURL",
+                    code: "invalid_proxy_url",
+                    message: error.localizedDescription)]
+            }
+        })
 
     static func makeDescriptor() -> ProviderDescriptor {
         ProviderDescriptor(
@@ -104,9 +125,22 @@ public enum AntigravityProviderDescriptor {
                     resolveFallbackError: self.resolveFallbackError)),
             cli: ProviderCLIConfig(
                 name: "antigravity",
+                aliases: ["agy"],
                 versionDetector: nil,
                 supportsCostCommand: true),
-            nativeAppBundleIdentifiers: ["com.google.antigravity"])
+            nativeAppBundleIdentifiers: ["com.google.antigravity"],
+            configNormalizer: { config in
+                guard let raw = config.antigravityProxyURL else { return }
+                guard let trimmed = SettingsValue.cleaned(raw) else {
+                    config.antigravityProxyURL = nil
+                    return
+                }
+                if let parsed = try? AntigravityProxyConfiguration.parse(trimmed) {
+                    config.antigravityProxyURL = parsed.urlString
+                } else {
+                    config.antigravityProxyURL = trimmed
+                }
+            })
     }
 
     static let estimateHintKey = "antigravity_cost_estimate_hint"
@@ -506,6 +540,7 @@ struct AntigravityCLIHTTPSFetchStrategy: ProviderFetchStrategy {
         guard let binary = BinaryLocator.resolveAntigravityBinary(env: context.env) else {
             throw AntigravityStatusProbeError.notRunning
         }
+        _ = try AntigravityProxyConfiguration.resolve(from: context.env)
         let expectedAccountEmail: String? = if context.sourceMode == .auto,
                                                context.selectedTokenAccountID != nil
         {
@@ -592,7 +627,8 @@ struct AntigravityCLIHTTPSFetchStrategy: ProviderFetchStrategy {
         timeout: TimeInterval = 90,
         versionResolver: AgyVersionResolver = AgyVersionResolver()) async throws -> ProviderFetchResult
     {
-        let environment = Self.childEnvironment(environment)
+        let proxy = try AntigravityProxyConfiguration.resolve(from: environment)
+        let environment = Self.childEnvironment(environment, proxy: proxy)
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("codexbar-agy-usage-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(
@@ -768,9 +804,17 @@ struct AntigravityCLIHTTPSFetchStrategy: ProviderFetchStrategy {
         }
     }
 
-    static func childEnvironment(_ environment: [String: String]) -> [String: String] {
+    static func childEnvironment(
+        _ environment: [String: String],
+        proxy: AntigravityProxyConfiguration? = nil) -> [String: String]
+    {
+        let resolvedProxy = proxy ?? (try? AntigravityProxyConfiguration.resolve(from: environment))
         var environment = environment
         environment.removeValue(forKey: AntigravityOAuthCredentialsStore.environmentCredentialsKey)
+        environment.removeValue(forKey: AntigravityProxyConfiguration.environmentKey)
+        if let resolvedProxy {
+            environment = resolvedProxy.applyingToEnvironment(environment)
+        }
         environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true" // agy ignores "1".
         environment["PATH"] = PathBuilder.effectivePATH(
             purposes: [.tty], env: environment, loginPATH: LoginShellPathCache.shared.current)
@@ -1045,6 +1089,18 @@ struct AntigravityOAuthFetchStrategy: ProviderFetchStrategy {
 struct AntigravityOfflineFetchStrategy: ProviderFetchStrategy {
     let id: String = "antigravity.offline"
     let kind: ProviderFetchKind = .localProbe
+
+    func shouldAttempt(afterPriorFailure error: Error?) -> Bool {
+        guard let error else { return true }
+        switch error {
+        case AntigravityStatusProbeError.notRunning,
+             AntigravityStatusProbeError.cliReportFailed(.executableNotFound),
+             ProviderFetchError.noAvailableStrategy:
+            return true
+        default:
+            return false
+        }
+    }
 
     func isAvailable(_ context: ProviderFetchContext) async -> Bool {
         // Cheap file existence check; no SQLite open.

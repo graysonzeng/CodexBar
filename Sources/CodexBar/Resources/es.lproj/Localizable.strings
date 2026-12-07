@@ -2886,3 +2886,6 @@
 "Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "Limita la actualización a una credencial. Vacío analiza Codex, Gemini, Antigravity y Grok.";
 "auth_index…" = "auth_index…";
 "Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Lee la cuota de Codex, Gemini, Antigravity y Grok mediante CLIProxyAPI api-call.";
+"Proxy URL" = "URL del proxy";
+"Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Opcional. Dirige las solicitudes de agy CLI y Google OAuth a través de un proxy HTTP, HTTPS o SOCKS5. También puede configurarse mediante ANTIGRAVITY_PROXY_URL.";
+"http://127.0.0.1:17985" = "http://127.0.0.1:17985";

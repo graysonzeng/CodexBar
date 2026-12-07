@@ -2889,3 +2889,6 @@
 "Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "Обмежити оновлення одним обліковим записом. Порожнє поле сканує Codex, Gemini, Antigravity та Grok.";
 "auth_index…" = "auth_index…";
 "Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Зчитує квоти Codex, Gemini, Antigravity та Grok через CLIProxyAPI api-call.";
+"Proxy URL" = "URL проксі";
+"Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Необов’язково. Спрямовує запити agy CLI та Google OAuth через проксі HTTP, HTTPS або SOCKS5. Також можна задати через ANTIGRAVITY_PROXY_URL.";
+"http://127.0.0.1:17985" = "http://127.0.0.1:17985";

@@ -31,7 +31,7 @@ public struct AntigravityRemoteUsageFetcher: Sendable {
     public var timeout: TimeInterval = 10.0
     public var homeDirectory: String
     @ProcessEnvironment public var environment: [String: String]
-    public var dataLoader: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    public var dataLoader: (@Sendable (URLRequest) async throws -> (Data, URLResponse))?
     public var oauthClientResolver: @Sendable () -> AntigravityOAuthClient?
     public var credentialsUpdateHandler: @Sendable (AntigravityOAuthCredentials) async throws -> Void
 
@@ -81,9 +81,7 @@ public struct AntigravityRemoteUsageFetcher: Sendable {
         timeout: TimeInterval = 10.0,
         homeDirectory: String = NSHomeDirectory(),
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        dataLoader: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { request in
-            try await ProviderHTTPClient.shared.data(for: request)
-        },
+        dataLoader: (@Sendable (URLRequest) async throws -> (Data, URLResponse))? = nil,
         oauthClientResolver: @escaping @Sendable () -> AntigravityOAuthClient? = {
             AntigravityOAuthConfig.resolvedClient()
         },
@@ -97,7 +95,14 @@ public struct AntigravityRemoteUsageFetcher: Sendable {
         self.credentialsUpdateHandler = credentialsUpdateHandler
     }
 
+    public static func makeSessionConfiguration(
+        environment: [String: String]) throws -> URLSessionConfiguration
+    {
+        try AntigravityProxyConfiguration.makeSessionConfiguration(from: environment)
+    }
+
     public func fetch() async throws -> AntigravityStatusSnapshot {
+        let proxy = try AntigravityProxyConfiguration.resolve(from: self.environment)
         let source = try Self.resolveCredentialSource(homeDirectory: self.homeDirectory, environment: self.environment)
         guard let initialCredentials = source.credentials else {
             throw AntigravityRemoteFetchError.notLoggedIn
@@ -107,12 +112,26 @@ public struct AntigravityRemoteUsageFetcher: Sendable {
             throw AntigravityRemoteFetchError.notLoggedIn
         }
 
+        let proxiedSession: URLSession? = if self.dataLoader == nil, let proxy {
+            proxy.makeURLSession()
+        } else {
+            nil
+        }
+        defer { proxiedSession?.finishTasksAndInvalidate() }
+        let effectiveDataLoader: @Sendable (URLRequest) async throws -> (Data, URLResponse) = if let dataLoader {
+            dataLoader
+        } else if let proxiedSession {
+            { request in try await proxiedSession.data(for: request) }
+        } else {
+            { request in try await ProviderHTTPClient.shared.data(for: request) }
+        }
+
         var credentials = initialCredentials
         var accessToken = storedAccessToken
         let context = FetchContext(
             timeout: self.timeout,
             store: store,
-            dataLoader: self.dataLoader,
+            dataLoader: effectiveDataLoader,
             oauthClientResolver: self.oauthClientResolver,
             credentialsUpdateHandler: self.credentialsUpdateHandler)
         if let expiryDate = credentials.expiryDate, expiryDate.timeIntervalSinceNow <= Self.refreshSafetyWindow {
@@ -135,7 +154,7 @@ public struct AntigravityRemoteUsageFetcher: Sendable {
         let codeAssist = try await Self.loadCodeAssist(
             accessToken: accessToken,
             timeout: self.timeout,
-            dataLoader: self.dataLoader)
+            dataLoader: effectiveDataLoader)
         if credentials.projectID?.trimmedNonEmpty == nil, codeAssist.rejectsClientForConsumerTier {
             // Quota endpoints would answer with a placeholder summary that reports every bucket at 100%.
             throw AntigravityRemoteFetchError.reauthenticationRequired
@@ -160,7 +179,7 @@ public struct AntigravityRemoteUsageFetcher: Sendable {
                 accessToken: accessToken,
                 projectId: projectId,
                 timeout: min(self.timeout, 2),
-                dataLoader: self.dataLoader)
+                dataLoader: effectiveDataLoader)
             try Task.checkCancellation()
             let summary = try response.snapshot(accountEmail: claims.email, accountPlan: plan, source: .remote)
             if summary.hasKnownQuotaSummary {
@@ -185,7 +204,7 @@ public struct AntigravityRemoteUsageFetcher: Sendable {
             accessToken: accessToken,
             projectId: projectId,
             timeout: self.timeout,
-            dataLoader: self.dataLoader)
+            dataLoader: effectiveDataLoader)
 
         return AntigravityStatusSnapshot(
             modelQuotas: models,

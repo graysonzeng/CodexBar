@@ -400,6 +400,11 @@ public struct ProviderConfig: Codable, Sendable, Identifiable {
         if let tokenAccounts = copy.tokenAccounts {
             copy.tokenAccounts = tokenAccounts.sanitizedForDump()
         }
+        if let proxyURL = copy.antigravityProxyURL,
+           let redacted = AntigravityProxyConfiguration.redactedForDump(proxyURL)
+        {
+            copy.antigravityProxyURL = redacted
+        }
         return copy
     }
 }

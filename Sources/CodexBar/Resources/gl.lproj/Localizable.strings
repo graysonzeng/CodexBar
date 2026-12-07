@@ -2887,3 +2887,6 @@
 "Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "Limita a actualización a unha credencial. Baleiro analiza Codex, Gemini, Antigravity e Grok.";
 "auth_index…" = "auth_index…";
 "Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Le a cota de Codex, Gemini, Antigravity e Grok mediante CLIProxyAPI api-call.";
+"Proxy URL" = "URL do proxy";
+"Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Opcional. Encamiña as solicitudes de agy CLI e Google OAuth mediante un proxy HTTP, HTTPS ou SOCKS5. Tamén se pode definir con ANTIGRAVITY_PROXY_URL.";
+"http://127.0.0.1:17985" = "http://127.0.0.1:17985";

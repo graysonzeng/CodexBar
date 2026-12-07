@@ -84,8 +84,10 @@ enum AntigravityScopedAgyStaging {
     /// select file-based token storage outright, so it never consults the OS keyring.
     static func childEnvironment(
         from environment: [String: String],
-        home: URL) -> [String: String]
+        home: URL,
+        proxy: AntigravityProxyConfiguration? = nil) -> [String: String]
     {
+        let resolvedProxy = proxy ?? (try? AntigravityProxyConfiguration.resolve(from: environment))
         var child: [String: String] = [:]
         for key in [
             "PATH",
@@ -108,7 +110,7 @@ enum AntigravityScopedAgyStaging {
         child["HOME"] = home.path
         child["PWD"] = home.path
         child["SSH_TTY"] = "codexbar-scoped"
-        return AntigravityCLIHTTPSFetchStrategy.childEnvironment(child)
+        return AntigravityCLIHTTPSFetchStrategy.childEnvironment(child, proxy: resolvedProxy)
     }
 
     /// ID tokens are optional: CodexBar's OAuth scopes do not request `openid`.
@@ -194,14 +196,23 @@ enum AntigravityScopedAgyStaging {
         return updated
     }
 
-    private static let fullBudgetIdentitySession = Self.makeIdentitySession(timeout: 15)
+    private static let fullBudgetIdentitySession = Self.makeIdentitySession(timeout: 15, proxy: nil)
 
-    static func identitySession(timeout: TimeInterval) -> URLSession {
-        // Shorter budgets need their own resource deadline.
-        timeout == 15 ? self.fullBudgetIdentitySession : self.makeIdentitySession(timeout: timeout)
+    static func identitySession(
+        timeout: TimeInterval,
+        proxy: AntigravityProxyConfiguration? = nil) -> URLSession
+    {
+        // Shorter budgets or custom proxies need their own session.
+        if proxy == nil, timeout == 15 {
+            return self.fullBudgetIdentitySession
+        }
+        return self.makeIdentitySession(timeout: timeout, proxy: proxy)
     }
 
-    private static func makeIdentitySession(timeout: TimeInterval) -> URLSession {
+    private static func makeIdentitySession(
+        timeout: TimeInterval,
+        proxy: AntigravityProxyConfiguration?) -> URLSession
+    {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
@@ -210,6 +221,9 @@ enum AntigravityScopedAgyStaging {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = timeout
         configuration.timeoutIntervalForResource = timeout
+        if let proxy {
+            return proxy.makeURLSession(base: configuration)
+        }
         return ProviderHTTPClient.redirectGuardedSession(configuration: configuration)
     }
 
@@ -217,19 +231,22 @@ enum AntigravityScopedAgyStaging {
     static func runEffectiveAccountEmail(
         payload: AntigravityAgyFileTokenPayload,
         timeout: TimeInterval,
+        proxy: AntigravityProxyConfiguration? = nil,
         dataLoader: (@Sendable (URLRequest) async throws -> (Data, URLResponse))?) async throws -> String?
     {
         guard let accessToken = payload.token.accessToken.trimmedNonEmpty else { return nil }
         var request = URLRequest(url: AntigravityOAuthConfig.userInfoURL)
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         request.timeoutInterval = min(timeout, 15)
-        let session = Self.identitySession(timeout: request.timeoutInterval)
+        let session = dataLoader == nil ? Self.identitySession(timeout: request.timeoutInterval, proxy: proxy) : nil
         defer {
-            if request.timeoutInterval != 15 { session.invalidateAndCancel() }
+            if let session, proxy != nil || request.timeoutInterval != 15 {
+                session.invalidateAndCancel()
+            }
         }
         do {
             try Task.checkCancellation()
-            let (data, response) = try await (dataLoader ?? { try await session.data(for: $0) })(request)
+            let (data, response) = try await (dataLoader ?? { try await session!.data(for: $0) })(request)
             try Task.checkCancellation()
             guard let http = response as? HTTPURLResponse, http.statusCode == 200,
                   let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -263,6 +280,7 @@ extension AntigravityCLIHTTPSFetchStrategy {
         -> ProviderFetchResult
     {
         try Task.checkCancellation()
+        let proxy = try AntigravityProxyConfiguration.resolve(from: environment)
         guard let value = environment[AntigravityOAuthCredentialsStore.environmentCredentialsKey],
               let credentials = AntigravityOAuthCredentialsStore.credentials(fromTokenAccountValue: value),
               let expectedAccountEmail = credentials.resolvedAccountEmail
@@ -275,7 +293,7 @@ extension AntigravityCLIHTTPSFetchStrategy {
             expectedAccountEmail: expectedAccountEmail)
         defer { try? FileManager.default.removeItem(at: staged.stagingRoot) }
         let scopedEnvironment = AntigravityScopedAgyStaging.childEnvironment(
-            from: environment, home: staged.home)
+            from: environment, home: staged.home, proxy: proxy)
 
         let parsed = try await Self.runPrintUsage(
             binary: binary,
@@ -298,6 +316,7 @@ extension AntigravityCLIHTTPSFetchStrategy {
         let effectiveEmail = try await AntigravityScopedAgyStaging.runEffectiveAccountEmail(
             payload: payload,
             timeout: timeout,
+            proxy: proxy,
             dataLoader: dataLoader)
         guard let effectiveEmail else {
             Self.scopedPrintLog.info(

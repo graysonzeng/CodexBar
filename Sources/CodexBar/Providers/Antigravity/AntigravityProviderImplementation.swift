@@ -18,6 +18,7 @@ struct AntigravityProviderImplementation: ProviderImplementation {
         _ = settings.antigravityAdditionalProfileHomes
         _ = settings.antigravityUsageDataSource
         _ = settings.antigravityPrioritizeExhaustedQuotas
+        _ = settings.antigravityProxyURL
         _ = settings.tokenAccountsData(for: .antigravity)
     }
 
@@ -72,6 +73,36 @@ struct AntigravityProviderImplementation: ProviderImplementation {
                     let label = context.store.sourceLabel(for: .antigravity)
                     return label == "auto" ? nil : label
                 }),
+        ]
+    }
+
+    @MainActor
+    func settingsFields(context: ProviderSettingsContext) -> [ProviderSettingsFieldDescriptor] {
+        let currentValue = context.settings.antigravityProxyURL
+        let validationMessage: String? = if !currentValue.isEmpty {
+            {
+                do {
+                    _ = try AntigravityProxyConfiguration.parse(currentValue)
+                    return nil
+                } catch {
+                    return error.localizedDescription
+                }
+            }()
+        } else {
+            nil
+        }
+        return [
+            ProviderSettingsFieldDescriptor(
+                id: "antigravity-proxy-url",
+                title: "Proxy URL",
+                subtitle: "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 " +
+                    "proxy. Can also be set via ANTIGRAVITY_PROXY_URL.",
+                footerText: validationMessage,
+                kind: .plain,
+                placeholder: "http://127.0.0.1:17985",
+                binding: context.binding(\.antigravityProxyURL),
+                actions: [],
+                isVisible: nil),
         ]
     }
 

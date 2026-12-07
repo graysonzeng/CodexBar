@@ -112,6 +112,11 @@ extension UsageStore {
         if self.isPreservableNetworkTransportError(error) || BrowserSessionFailurePolicy.isTransient(error) {
             return true
         }
+        if case let AntigravityStatusProbeError.cliReportFailed(.exited(_, reason)) = error,
+           reason == .network || reason == .eligibilityNetwork
+        {
+            return true
+        }
         if error is ProviderBrowserSessionFailure { return false }
 
         let message = error.localizedDescription.lowercased()

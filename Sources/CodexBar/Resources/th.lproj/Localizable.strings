@@ -2890,3 +2890,6 @@
 "Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "จำกัดการรีเฟรชไว้ที่ข้อมูลรับรองเดียว หากเว้นว่างจะสแกน Codex, Gemini, Antigravity และ Grok";
 "auth_index…" = "auth_index…";
 "Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "อ่านโควตาของ Codex, Gemini, Antigravity และ Grok ผ่าน CLIProxyAPI api-call";
+"Proxy URL" = "URL พร็อกซี";
+"Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "ไม่บังคับ ส่งคำขอของ agy CLI และ Google OAuth ผ่านพร็อกซี HTTP, HTTPS หรือ SOCKS5 และสามารถตั้งค่าผ่าน ANTIGRAVITY_PROXY_URL ได้เช่นกัน";
+"http://127.0.0.1:17985" = "http://127.0.0.1:17985";

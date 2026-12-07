@@ -24,6 +24,22 @@ extension SettingsStore {
         }
     }
 
+    var antigravityProxyURL: String {
+        get {
+            self.configSnapshot.providerConfig(for: .antigravity)?.sanitizedAntigravityProxyURL ?? ""
+        }
+        set {
+            let trimmed = SettingsValue.cleaned(newValue)
+            self.updateProviderConfig(provider: .antigravity) { entry in
+                entry.antigravityProxyURL = trimmed
+            }
+            self.logProviderModeChange(
+                provider: .antigravity,
+                field: "proxyURL",
+                value: trimmed == nil ? "none" : "configured")
+        }
+    }
+
     var antigravityUsageDataSource: AntigravityUsageDataSource {
         get {
             let source = self.configSnapshot.providerConfig(for: .antigravity)?.source

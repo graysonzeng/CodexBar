@@ -2887,3 +2887,6 @@
 "Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "Begränsa uppdatering till en inloggning. Tomt skannar Codex, Gemini, Antigravity och Grok.";
 "auth_index…" = "auth_index…";
 "Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Läser kvot för Codex, Gemini, Antigravity och Grok via CLIProxyAPI api-call.";
+"Proxy URL" = "Proxy-URL";
+"Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Valfritt. Dirigerar förfrågningar från agy CLI och Google OAuth via en HTTP-, HTTPS- eller SOCKS5-proxy. Kan även anges via ANTIGRAVITY_PROXY_URL.";
+"http://127.0.0.1:17985" = "http://127.0.0.1:17985";

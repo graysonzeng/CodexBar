@@ -338,6 +338,9 @@ public protocol ProviderFetchStrategy: Sendable {
     func isAvailable(_ context: ProviderFetchContext) async -> Bool
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult
     func shouldFallback(on error: Error, context: ProviderFetchContext) -> Bool
+    /// Lets a degraded fallback strategy (such as local offline data) decline to mask
+    /// a concrete failure from an earlier live strategy. Defaults to `true`.
+    func shouldAttempt(afterPriorFailure error: Error?) -> Bool
     /// Lets a winning degraded strategy explain why stronger earlier sources
     /// failed, e.g. an offline fallback that still produced a usable snapshot.
     /// `nil` (the default) leaves the successful result untouched.
@@ -345,6 +348,10 @@ public protocol ProviderFetchStrategy: Sendable {
 }
 
 extension ProviderFetchStrategy {
+    public func shouldAttempt(afterPriorFailure _: Error?) -> Bool {
+        true
+    }
+
     public func diagnostic(forPriorFailure _: Error) -> String? {
         nil
     }
@@ -406,6 +413,14 @@ public struct ProviderFetchPipeline: Sendable {
         for strategy in strategies {
             guard !Task.isCancelled else {
                 return ProviderFetchOutcome(result: .failure(CancellationError()), attempts: attempts)
+            }
+            guard strategy.shouldAttempt(afterPriorFailure: lastAvailableError) else {
+                attempts.append(ProviderFetchAttempt(
+                    strategyID: strategy.id,
+                    kind: strategy.kind,
+                    wasAvailable: false,
+                    errorDescription: nil))
+                continue
             }
             let available = await strategy.isAvailable(context)
 

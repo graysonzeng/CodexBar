@@ -21,11 +21,26 @@ enum AntigravityLoginRunner {
         let outcome: Outcome
     }
 
+    static func makeSessionConfiguration(
+        proxyURL: String? = nil,
+        environment: [String: String] = ProcessInfo.processInfo.environment) throws -> URLSessionConfiguration
+    {
+        try AntigravityProxyConfiguration.makeSessionConfiguration(configValue: proxyURL, from: environment)
+    }
+
     static func run(
         timeout: TimeInterval = 120,
+        proxyURL: String? = nil,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
         onPhaseChange: (@Sendable (Phase) -> Void)? = nil,
         onCredentialsCreated: (@Sendable () -> Void)? = nil) async -> Result
     {
+        let proxy: AntigravityProxyConfiguration?
+        do {
+            proxy = try AntigravityProxyConfiguration.resolve(configValue: proxyURL, from: environment)
+        } catch {
+            return Result(outcome: .failed(error.localizedDescription))
+        }
         guard let oauthClient = AntigravityOAuthConfig.resolvedClient() else {
             return Result(outcome: .failed(AntigravityOAuthConfig.missingCredentialsMessage))
         }
@@ -77,11 +92,22 @@ enum AntigravityLoginRunner {
                 return Result(outcome: .failed("Google login did not return an authorization code."))
             }
 
+            let proxiedSession = proxy?.makeURLSession()
+            defer { proxiedSession?.finishTasksAndInvalidate() }
+            let dataLoader: @Sendable (URLRequest) async throws -> (Data, URLResponse) = if let proxiedSession {
+                { request in try await proxiedSession.data(for: request) }
+            } else {
+                { request in try await ProviderHTTPClient.shared.data(for: request) }
+            }
+
             let tokenResponse = try await Self.exchangeCodeForTokens(
                 code: code,
                 redirectURL: callbackURL,
-                oauthClient: oauthClient)
-            let email = try await Self.fetchUserEmail(accessToken: tokenResponse.accessToken)
+                oauthClient: oauthClient,
+                dataLoader: dataLoader)
+            let email = try await Self.fetchUserEmail(
+                accessToken: tokenResponse.accessToken,
+                dataLoader: dataLoader)
             let credentials = AntigravityOAuthCredentials(
                 accessToken: tokenResponse.accessToken,
                 refreshToken: tokenResponse.refreshToken,
@@ -135,7 +161,8 @@ enum AntigravityLoginRunner {
     private static func exchangeCodeForTokens(
         code: String,
         redirectURL: URL,
-        oauthClient: AntigravityOAuthClient) async throws -> TokenResponse
+        oauthClient: AntigravityOAuthClient,
+        dataLoader: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)) async throws -> TokenResponse
     {
         var request = URLRequest(url: AntigravityOAuthConfig.tokenURL)
         request.httpMethod = "POST"
@@ -149,7 +176,7 @@ enum AntigravityLoginRunner {
             "grant_type": "authorization_code",
         ])
 
-        let (data, response) = try await ProviderHTTPClient.shared.data(for: request)
+        let (data, response) = try await dataLoader(request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw AntigravityLoginError.failed("Invalid token response.")
         }
@@ -176,13 +203,16 @@ enum AntigravityLoginRunner {
             ?? "HTTP \(statusCode)"
     }
 
-    private static func fetchUserEmail(accessToken: String) async throws -> String? {
+    private static func fetchUserEmail(
+        accessToken: String,
+        dataLoader: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)) async throws -> String?
+    {
         var request = URLRequest(url: AntigravityOAuthConfig.userInfoURL)
         request.timeoutInterval = 15
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
 
         do {
-            let (data, response) = try await ProviderHTTPClient.shared.data(for: request)
+            let (data, response) = try await dataLoader(request)
             guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
                 return nil
             }

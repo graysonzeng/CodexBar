@@ -48,4 +48,13 @@ struct ProviderBrowsingSearchTests {
     func `existing Qwen CLI names still select international Qwen Cloud`(name: String) {
         #expect(ProviderDescriptorRegistry.cliNameMap[name] == .qwencloud)
     }
+
+    @Test(arguments: ["agy", "AGY", "  agy  "])
+    func `agy alias finds Antigravity in Settings search and CLI map`(query: String) {
+        #expect(ProvidersPane.filteredProviders(
+            [.codex, .antigravity],
+            query: query,
+            displayName: { ProviderDescriptorRegistry.descriptor(for: $0).metadata.displayName }) == [.antigravity])
+        #expect(ProviderDescriptorRegistry.cliNameMap["agy"] == .antigravity)
+    }
 }

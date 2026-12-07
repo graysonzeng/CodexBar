@@ -1165,8 +1165,18 @@ extension AntigravityCLIHTTPSFetchStrategyTests {
         #expect(outcome.attempts.map(\.outcome) == [.failed, .succeeded])
     }
 
-    @Test
-    func `offline fallback explains the masked live failure`() async throws {
+    @Test(arguments: [
+        AntigravityStatusProbeError.cliReportFailed(.exited(code: 1, reason: .ineligible)),
+        .cliReportFailed(.exited(code: 1, reason: .eligibilityNetwork)),
+        .cliReportFailed(.exited(code: 1, reason: .network)),
+        .authenticationRequired,
+        .timedOut,
+        .apiError("HTTP 403: forbidden"),
+        .apiError("HTTP 500: {\"secret\":\"token-value\"}"),
+    ])
+    func `concrete CLI failures are not masked by offline fallback`(
+        cliError: AntigravityStatusProbeError) async throws
+    {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
@@ -1174,10 +1184,6 @@ extension AntigravityCLIHTTPSFetchStrategyTests {
         try FileManager.default.createDirectory(at: conversations, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: conversations.appendingPathComponent("a.db").path, contents: Data())
 
-        // Mirror the production chain: earlier probes fail as `.notRunning`,
-        // so the diagnostic must survive `resolveFallbackError` precedence.
-        let cliError = AntigravityStatusProbeError.cliReportFailed(
-            .exited(code: 1, reason: .eligibilityNetwork))
         let pipeline = ProviderFetchPipeline(
             resolveStrategies: { _ in
                 [
@@ -1193,15 +1199,28 @@ extension AntigravityCLIHTTPSFetchStrategyTests {
             context: self.makeFetchContext(sourceMode: .cli, env: ["HOME": tmp.path]),
             provider: .antigravity)
 
-        let result = try outcome.result.get()
-        #expect(result.sourceLabel == "offline")
-        #expect(result.diagnostic == "Live Antigravity usage is unavailable; showing offline data. "
-            + "Antigravity CLI usage report failed: agy exited 1; "
-            + "the eligibility check failed on a network request (check network or proxy settings)")
+        #expect(outcome.attempts.map(\.strategyID) == [
+            "antigravity.app-local",
+            "antigravity.cli-https",
+            "antigravity.ide-local",
+            "antigravity.offline",
+        ])
+        #expect(outcome.attempts.last?.outcome == .skipped)
+        do {
+            _ = try outcome.result.get()
+            Issue.record("Expected concrete CLI failure \(cliError) not to be masked by offline fallback")
+        } catch {
+            #expect((error as? AntigravityStatusProbeError) == cliError)
+        }
     }
 
-    @Test
-    func `offline diagnostic never leaks raw process output`() async throws {
+    @Test(arguments: [
+        AntigravityStatusProbeError.notRunning,
+        .cliReportFailed(.executableNotFound),
+    ])
+    func `offline fallback succeeds with diagnostic when live sources are unavailable`(
+        unavailableError: AntigravityStatusProbeError) async throws
+    {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
@@ -1209,15 +1228,12 @@ extension AntigravityCLIHTTPSFetchStrategyTests {
         try FileManager.default.createDirectory(at: conversations, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: conversations.appendingPathComponent("a.db").path, contents: Data())
 
-        // `apiError` can embed a raw response body; the sink must keep only
-        // the safe HTTP status, not the payload.
         let pipeline = ProviderFetchPipeline(
             resolveStrategies: { _ in
                 [
                     AntigravityFallbackFixtureStrategy(id: "antigravity.app-local", error: .notRunning),
-                    AntigravityFallbackFixtureStrategy(
-                        id: "antigravity.cli-https",
-                        error: AntigravityStatusProbeError.apiError("HTTP 500: {\"secret\":\"token-value\"}")),
+                    AntigravityFallbackFixtureStrategy(id: "antigravity.cli-https", error: unavailableError),
+                    AntigravityFallbackFixtureStrategy(id: "antigravity.ide-local", error: .notRunning),
                     AntigravityOfflineFetchStrategy(),
                 ]
             },
@@ -1229,8 +1245,8 @@ extension AntigravityCLIHTTPSFetchStrategyTests {
 
         let result = try outcome.result.get()
         #expect(result.sourceLabel == "offline")
-        #expect(result.diagnostic?.contains("token-value") == false)
-        #expect(result.diagnostic?.contains("HTTP 500") == true)
+        #expect(result.diagnostic == "Live Antigravity usage is unavailable; showing offline data. "
+            + unavailableError.localizedDescription)
     }
 
     @Test

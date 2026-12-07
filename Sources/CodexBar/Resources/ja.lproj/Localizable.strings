@@ -2888,3 +2888,6 @@
 "Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "更新を1つの認証情報に限定します。空の場合は Codex、Gemini、Antigravity、Grok をスキャンします。";
 "auth_index…" = "auth_index…";
 "Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "CLIProxyAPI の api-call を通じて Codex、Gemini、Antigravity、Grok のクォータを読み取ります。";
+"Proxy URL" = "プロキシ URL";
+"Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "任意。agy CLI および Google OAuth のリクエストを HTTP、HTTPS、または SOCKS5 プロキシ経由で送信します。ANTIGRAVITY_PROXY_URL でも設定できます。";
+"http://127.0.0.1:17985" = "http://127.0.0.1:17985";

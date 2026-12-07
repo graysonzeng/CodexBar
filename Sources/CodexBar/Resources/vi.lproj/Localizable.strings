@@ -2889,3 +2889,6 @@
 "Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "Giới hạn làm mới cho một thông tin xác thực. Để trống sẽ quét Codex, Gemini, Antigravity và Grok.";
 "auth_index…" = "auth_index…";
 "Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Đọc hạn mức Codex, Gemini, Antigravity và Grok qua CLIProxyAPI api-call.";
+"Proxy URL" = "URL proxy";
+"Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Tùy chọn. Định tuyến các yêu cầu agy CLI và Google OAuth qua proxy HTTP, HTTPS hoặc SOCKS5. Cũng có thể đặt qua ANTIGRAVITY_PROXY_URL.";
+"http://127.0.0.1:17985" = "http://127.0.0.1:17985";

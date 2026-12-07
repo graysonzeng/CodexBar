@@ -12,7 +12,8 @@ extension StatusItemController {
                 }
             }
         }
-        let result = await AntigravityLoginRunner.run(onPhaseChange: phaseHandler) {
+        let proxyURL = self.store.settings.antigravityProxyURL
+        let result = await AntigravityLoginRunner.run(proxyURL: proxyURL, onPhaseChange: phaseHandler) {
             Task { @MainActor in
                 if let credentials = try? AntigravityOAuthCredentialsStore().load() {
                     self.store.settings.upsertAntigravityOAuthAccount(credentials)

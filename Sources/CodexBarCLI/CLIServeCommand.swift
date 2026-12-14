@@ -1502,6 +1502,7 @@ extension CodexBarCLI {
             do {
                 let snapshot = try await fetcher.loadTokenSnapshot(
                     provider: provider,
+                    environment: Self.costEnvironment(for: provider, config: context.config),
                     antigravityAdditionalProfileHomes:
                     context.config.providerConfig(for: provider.instanceID)?.antigravityAdditionalProfileHomes ?? [],
                     now: context.now,

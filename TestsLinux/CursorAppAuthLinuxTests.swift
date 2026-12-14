@@ -173,7 +173,7 @@ struct CursorAppAuthLinuxTests {
     }
 
     @Test(arguments: [401, 403])
-    func `rejected desktop login falls through to cursor-agent`(statusCode: Int) async throws {
+    func `desktop login falls through to cursor-agent only on HTTP 401`(statusCode: Int) async throws {
         let app = try CursorAppAuthSession(accessToken: Self.makeToken())
         let agent = try CursorAppAuthSession(accessToken: Self.makeToken(userID: "agent-user"))
         let acceptedTransport = Self.transport(token: agent.accessToken, userID: "agent-user")
@@ -191,8 +191,18 @@ struct CursorAppAuthLinuxTests {
             urlSession: transport,
             appAuthStores: [StubAppAuth(session: app), StubAppAuth(session: agent)])
 
-        let snapshot = try await probe.fetch(allowCachedSessions: false)
-        #expect(snapshot.planPercentUsed == 30)
+        if statusCode == 401 {
+            let snapshot = try await probe.fetch(allowCachedSessions: false)
+            #expect(snapshot.planPercentUsed == 30)
+        } else {
+            let error = await #expect(throws: CursorStatusProbeError.self) {
+                try await probe.fetch(allowCachedSessions: false)
+            }
+            guard case .networkError("HTTP 403") = error else {
+                Issue.record("Expected HTTP 403 without falling through to cursor-agent")
+                return
+            }
+        }
     }
 
     @Test(arguments: ["server", "parse", "cancel", "transport"])

@@ -405,6 +405,11 @@ public struct ProviderConfig: Codable, Sendable, Identifiable {
         {
             copy.antigravityProxyURL = redacted
         }
+        if let proxyURL = copy.cursorProxyURL,
+           let redacted = AntigravityProxyConfiguration.redactedForDump(proxyURL)
+        {
+            copy.cursorProxyURL = redacted
+        }
         return copy
     }
 }

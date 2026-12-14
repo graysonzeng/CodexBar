@@ -1372,15 +1372,18 @@ public struct CursorStatusProbe: Sendable {
             request.httpBody = Data("{}".utf8)
         }
         let (data, response) = try await self.urlSession.data(for: request)
-        if let failureMessage, (response as? HTTPURLResponse)?.statusCode != 200 {
-            throw CursorStatusProbeError.networkError(failureMessage)
-        }
         guard let http = response as? HTTPURLResponse else {
-            throw CursorStatusProbeError.networkError("Invalid response")
+            throw CursorStatusProbeError.networkError(failureMessage ?? "Invalid response")
         }
-        if http.statusCode == 401 || http.statusCode == 403 { throw CursorStatusProbeError.notLoggedIn }
+        if http.statusCode == 401 { throw CursorStatusProbeError.notLoggedIn }
+        if http.statusCode == 403 {
+            let message = Self.isSecurityChallengeResponse(http: http, data: data)
+                ? "HTTP 403 (blocked by security challenge; check network or proxy)"
+                : "HTTP 403"
+            throw CursorStatusProbeError.networkError(message)
+        }
         guard http.statusCode == 200 else {
-            throw CursorStatusProbeError.networkError("HTTP \(http.statusCode)")
+            throw CursorStatusProbeError.networkError(failureMessage ?? "HTTP \(http.statusCode)")
         }
         let rawJSON = String(data: data, encoding: .utf8) ?? "<binary>"
         do {
@@ -1390,6 +1393,17 @@ public struct CursorStatusProbe: Sendable {
             throw CursorStatusProbeError.parseFailed(
                 "\(decodingLabel) decode failed: \(error.localizedDescription). Raw: \(rawJSON.prefix(200))")
         }
+    }
+
+    private static func isSecurityChallengeResponse(http: HTTPURLResponse, data: Data) -> Bool {
+        if http.value(forHTTPHeaderField: "x-vercel-mitigated")?.localizedCaseInsensitiveContains("challenge") == true
+            || http.value(forHTTPHeaderField: "cf-mitigated")?.localizedCaseInsensitiveContains("challenge") == true
+        {
+            return true
+        }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let error = body?["error"] as? [String: Any]
+        return (error?["code"] as? String)?.caseInsensitiveCompare("challenge") == .orderedSame
     }
 
     private static let sandUsageTimeout: TimeInterval = 5

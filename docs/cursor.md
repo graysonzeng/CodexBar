@@ -83,6 +83,16 @@ Manual option:
 - Preferences → Providers → Cursor → Cookie source → Manual.
 - Paste the `Cookie:` header from a cursor.com request.
 
+## Proxy URL
+
+On macOS, set **Preferences → Providers → Cursor → Proxy URL**, or set `cursorProxyURL` in Cursor's `config.json`
+entry. A nonblank setting takes precedence over `CURSOR_PROXY_URL`. Use `http://`, `https://`, `socks5://`, or
+`socks5h://` with a host, for example `http://127.0.0.1:17986`. This setting applies to CodexBar's Cursor API calls,
+including usage, cost, and sign-in validation. It does not change the browser's proxy settings or other providers.
+
+For the usage API, HTTP 401 still means the session was rejected. HTTP 403 preserves the session and reports a
+network error. If the message says a security challenge blocked the request, check your network or proxy settings.
+
 ## Add and switch account
 - **Add Account** opens `https://cursor.com/login` in a supported browser.
 - Aside, Opera, and Opera Neon are supported with SweetCookieKit 0.5.5. The selected application's bundle identifier pins login to that browser's cookie store.
@@ -146,9 +156,10 @@ Manual option:
   `cursor-agent` access token.
 - The `cursor-agent` token is the `accessToken` that `cursor-agent login` keeps in `cursor/auth.json` under the same
   config home as the app database (absolute `$XDG_CONFIG_HOME`, else `~/.config`). It is used when the app has no usable
-  token or cursor.com rejects that token with HTTP 401/403, so a machine with only the Cursor CLI gets usage too. A missing,
-  unreadable, or malformed local store does not hide the next login. Other API failures stop the fetch without switching
-  accounts. The file is read-only; CodexBar never refreshes tokens, changes permissions, or writes either credential store.
+  token or cursor.com rejects that token with HTTP 401, so a machine with only the Cursor CLI gets usage too. A missing,
+  unreadable, or malformed local store does not hide the next login. HTTP 403 and other API failures stop the fetch
+  without switching accounts. The file is read-only; CodexBar never refreshes tokens, changes permissions, or writes
+  either credential store.
   Owner-readable files (including mode 0600) and symlinked auth files are supported. Missing or empty `accessToken` values
   provide no session; agent tokens use the same JWT identity and expiration checks as desktop tokens. Expired or invalid
   tokens are not sent, and exhausted local logins retain the existing missing-session error; run `cursor-agent login` to

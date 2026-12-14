@@ -2893,3 +2893,5 @@
 "Proxy URL" = "URL พร็อกซี";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "ไม่บังคับ ส่งคำขอของ agy CLI และ Google OAuth ผ่านพร็อกซี HTTP, HTTPS หรือ SOCKS5 และสามารถตั้งค่าผ่าน ANTIGRAVITY_PROXY_URL ได้เช่นกัน";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";
+"Optional. Routes Cursor API requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via CURSOR_PROXY_URL." = "ไม่บังคับ ส่งคำขอของ Cursor API ผ่านพร็อกซี HTTP, HTTPS หรือ SOCKS5 และสามารถตั้งค่าผ่าน CURSOR_PROXY_URL ได้เช่นกัน";
+"http://127.0.0.1:17986" = "http://127.0.0.1:17986";

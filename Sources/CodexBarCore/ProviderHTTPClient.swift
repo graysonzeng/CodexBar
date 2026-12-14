@@ -174,7 +174,7 @@ extension ProviderHTTPTransport {
 public final class ProviderHTTPClient: ProviderHTTPTransport, @unchecked Sendable {
     public static let shared = ProviderHTTPClient(session: ProviderHTTPClient.sharedSession())
 
-    private let session: URLSession
+    let session: URLSession
 
     public init(session: URLSession? = nil) {
         self.session = session ?? Self.redirectGuardedSession()

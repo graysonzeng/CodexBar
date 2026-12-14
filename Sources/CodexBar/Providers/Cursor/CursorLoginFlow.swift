@@ -19,6 +19,7 @@ extension StatusItemController {
         self.store.invalidateProviderRefreshRequests(.cursor)
         let cursorRunner = CursorLoginRunner(
             browserDetection: self.store.browserDetection,
+            proxyURL: self.settings.cursorProxyURL,
             priorAccount: accountPolicy.priorAccount,
             requiresAccountConfirmation: accountPolicy.requiresConfirmation,
             replaceSessionCache: { session in

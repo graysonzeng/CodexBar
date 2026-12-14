@@ -130,6 +130,7 @@ final class CursorLoginRunner {
 
     init(
         browserDetection: BrowserDetection,
+        proxyURL: String? = nil,
         priorAccount: AccountIdentity? = nil,
         requiresAccountConfirmation: Bool? = nil,
         timeout: TimeInterval = 120,
@@ -184,16 +185,19 @@ final class CursorLoginRunner {
             }
         } else {
             self.loadBrowserLoginCandidates = { browserApplicationURL, timeout in
-                let probe = CursorStatusProbe(
-                    browserDetection: browserDetection,
-                    conditionalMutationCoordinator: conditionalMutationCoordinator)
-                return try await probe.fetchBrowserLoginCandidates(
-                    browserApplicationURL: browserApplicationURL,
-                    timeout: timeout).map { result in
-                    SnapshotLoadResult(
-                        snapshot: result.snapshot,
-                        session: result.session,
-                        sourceLabel: result.sourceLabel)
+                try await CursorProxyConfiguration.withTransport(configValue: proxyURL) { transport in
+                    let probe = CursorStatusProbe(
+                        browserDetection: browserDetection,
+                        urlSession: transport,
+                        conditionalMutationCoordinator: conditionalMutationCoordinator)
+                    return try await probe.fetchBrowserLoginCandidates(
+                        browserApplicationURL: browserApplicationURL,
+                        timeout: timeout).map { result in
+                        SnapshotLoadResult(
+                            snapshot: result.snapshot,
+                            session: result.session,
+                            sourceLabel: result.sourceLabel)
+                    }
                 }
             }
         }

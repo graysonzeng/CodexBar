@@ -6,6 +6,16 @@ extension CodexBarCLI {
     private static let costSupportedProviders = Set(
         ProviderDescriptorRegistry.all.filter(\.cli.supportsCostCommand).map(\.id))
 
+    static func costEnvironment(for provider: UsageProvider, config: CodexBarConfig) -> [String: String] {
+        let base = ProcessInfo.processInfo.environment
+        guard provider == .cursor else { return base }
+        return ProviderEnvironmentResolver.resolve(
+            base: base,
+            provider: provider,
+            config: config.providerConfig(for: provider.instanceID),
+            selectedAccount: nil)
+    }
+
     static func runCost(_ values: ParsedValues) async {
         let output = CLIOutputPreferences.from(values: values)
         if values.flags.contains("identifiedOnly") || values.options["identifiedEnd"] != nil {
@@ -109,6 +119,7 @@ extension CodexBarCLI {
                 // cookie-authenticated dashboard API via the shared session resolution.
                 let snapshot = try await fetcher.loadTokenSnapshot(
                     provider: provider,
+                    environment: Self.costEnvironment(for: provider, config: config),
                     antigravityAdditionalProfileHomes:
                     config.providerConfig(for: provider.instanceID)?.antigravityAdditionalProfileHomes ?? [],
                     now: now,

@@ -804,6 +804,8 @@ struct LocalizationLanguageCatalogTests {
             "gsk_...",
             "hooks_executable_placeholder",
             "hooks_threshold_placeholder",
+            "http://127.0.0.1:17985",
+            "http://127.0.0.1:17986",
             "http://127.0.0.1:8317",
             "http_server_dashboard",
             "https://api.aixy-gateway.com",

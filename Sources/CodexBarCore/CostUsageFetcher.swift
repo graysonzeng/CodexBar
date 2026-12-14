@@ -533,8 +533,8 @@ public struct CostUsageFetcher: Sendable {
                 calendar: remoteCalendar))
         } catch {
             // Provider-specific by design: only Cursor can recover a remote failure from its local cache history,
-            // and local caches cannot establish the identity of an explicitly selected credential.
-            if provider != .cursor || cursorCookieHeaderOverride != nil {
+            // not after invalid proxy configuration or with an explicitly selected credential.
+            if provider != .cursor || cursorCookieHeaderOverride != nil || error is CursorProxyError {
                 throw error
             }
             remoteError = error
@@ -1691,18 +1691,21 @@ public struct CostUsageFetcher: Sendable {
     /// Claude, the report covers the rolling `historyDays` window and the session line is tied to the
     /// current local day (so a stale latest entry is never labeled as Today).
     private static func loadCursorTokenSnapshot(
+        environment: [String: String],
         now: Date,
         since: Date?,
         historyDays: Int,
         calendar: Calendar,
         cookieHeaderOverride: String? = nil) async throws -> CostUsageTokenSnapshot
     {
-        let probe = CursorStatusProbe(browserDetection: BrowserDetection())
-        let report = try await probe.fetchCostReport(
-            since: since,
-            until: now,
-            calendar: calendar,
-            cookieHeaderOverride: cookieHeaderOverride)
+        let report = try await CursorProxyConfiguration.withTransport(environment: environment) { transport in
+            let probe = CursorStatusProbe(browserDetection: BrowserDetection(), urlSession: transport)
+            return try await probe.fetchCostReport(
+                since: since,
+                until: now,
+                calendar: calendar,
+                cookieHeaderOverride: cookieHeaderOverride)
+        }
         return Self.tokenSnapshot(
             from: report.daily,
             now: now,
@@ -2207,9 +2210,10 @@ extension CostUsageFetcher {
         }
 
         #if os(macOS)
-        // Provider-specific by design: Cursor retries failed web cost queries against local cache history.
+        // Provider-specific by design: Cursor fetches spend with its dashboard session.
         if request.provider == .cursor {
             return try await self.loadCursorTokenSnapshot(
+                environment: request.environment,
                 now: request.now,
                 since: since,
                 historyDays: request.historyDays,

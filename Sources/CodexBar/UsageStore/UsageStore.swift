@@ -1059,6 +1059,7 @@ extension UsageStore {
         }
         let cursorCookieSource = self.settings.cursorCookieSource
         let cursorCookieHeader = self.settings.cursorCookieHeader
+        let cursorProxyURL = self.settings.cursorProxyURL
         let ampCookieSource = self.settings.ampCookieSource
         let ampCookieHeader = self.settings.ampCookieHeader
         let ollamaCookieSource = self.settings.ollamaCookieSource
@@ -1112,7 +1113,9 @@ extension UsageStore {
                     return await Self.debugCursorLog(
                         browserDetection: browserDetection,
                         cursorCookieSource: cursorCookieSource,
-                        cursorCookieHeader: cursorCookieHeader)
+                        cursorCookieHeader: cursorCookieHeader,
+                        cursorProxyURL: cursorProxyURL,
+                        processEnvironment: processEnvironment)
                 case .minimax:
                     let tokenResolution = ProviderTokenResolver.resolution(for: .minimax)
                     let cookieResolution = ProviderTokenResolver.resolution(for: .minimax, kind: .secondary)
@@ -1285,17 +1288,23 @@ extension UsageStore {
     private static func debugCursorLog(
         browserDetection: BrowserDetection,
         cursorCookieSource: ProviderCookieSource,
-        cursorCookieHeader: String) async -> String
+        cursorCookieHeader: String,
+        cursorProxyURL: String,
+        processEnvironment: [String: String]) async -> String
     {
         await runWithTimeout(seconds: 15) {
             var lines: [String] = []
 
             do {
-                let probe = CursorStatusProbe(browserDetection: browserDetection)
-                let snapshot: CursorStatusSnapshot = if cursorCookieSource == .manual {
-                    try await probe.fetch(cookieHeaderOverride: cursorCookieHeader)
-                } else {
-                    try await probe.fetch { msg in lines.append("[cursor-cookie] \(msg)") }
+                let snapshot = try await CursorProxyConfiguration.withTransport(
+                    configValue: cursorProxyURL,
+                    environment: processEnvironment)
+                { transport in
+                    let probe = CursorStatusProbe(browserDetection: browserDetection, urlSession: transport)
+                    if cursorCookieSource == .manual {
+                        return try await probe.fetch(cookieHeaderOverride: cursorCookieHeader)
+                    }
+                    return try await probe.fetch { msg in lines.append("[cursor-cookie] \(msg)") }
                 }
 
                 lines.append("")

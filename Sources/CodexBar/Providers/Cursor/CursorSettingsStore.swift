@@ -11,4 +11,16 @@ extension SettingsStore {
         get { self.resolvedCookieSource(provider: .cursor, fallback: .auto) }
         set { self.setCookieSource(newValue, provider: .cursor) }
     }
+
+    var cursorProxyURL: String {
+        get { self.configSnapshot.providerConfig(for: .cursor)?.sanitizedCursorProxyURL ?? "" }
+        set {
+            let trimmed = SettingsValue.cleaned(newValue)
+            self.updateProviderConfig(provider: .cursor) { $0.cursorProxyURL = trimmed }
+            self.logProviderModeChange(
+                provider: .cursor,
+                field: "proxyURL",
+                value: trimmed == nil ? "none" : "configured")
+        }
+    }
 }

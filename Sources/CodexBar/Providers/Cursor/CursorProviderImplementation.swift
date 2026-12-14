@@ -13,6 +13,13 @@ struct CursorProviderImplementation: ProviderImplementation {
     }
 
     @MainActor
+    func observeSettings(_ settings: SettingsStore) {
+        _ = settings.cursorCookieSource
+        _ = settings.cursorCookieHeader
+        _ = settings.cursorProxyURL
+    }
+
+    @MainActor
     func tokenAccountsVisibility(context: ProviderSettingsContext, support: TokenAccountSupport) -> Bool {
         !support.requiresManualCookieSource || !context.settings.tokenAccounts(for: context.provider).isEmpty
             || context.settings.cursorCookieSource == .manual
@@ -42,6 +49,30 @@ struct CursorProviderImplementation: ProviderImplementation {
                 trailingText: {
                     ProviderCookieSourceUI.cachedTrailingText(provider: .cursor)
                 }),
+        ]
+    }
+
+    @MainActor
+    func settingsFields(context: ProviderSettingsContext) -> [ProviderSettingsFieldDescriptor] {
+        let validationMessage: String?
+        do {
+            _ = try CursorProxyConfiguration.parse(context.settings.cursorProxyURL)
+            validationMessage = nil
+        } catch {
+            validationMessage = error.localizedDescription
+        }
+        return [
+            ProviderSettingsFieldDescriptor(
+                id: "cursor-proxy-url",
+                title: "Proxy URL",
+                subtitle: "Optional. Routes Cursor API requests through an HTTP, HTTPS, or SOCKS5 proxy. " +
+                    "Can also be set via CURSOR_PROXY_URL.",
+                footerText: validationMessage,
+                kind: .plain,
+                placeholder: "http://127.0.0.1:17986",
+                binding: context.binding(\.cursorProxyURL),
+                actions: [],
+                isVisible: nil),
         ]
     }
 

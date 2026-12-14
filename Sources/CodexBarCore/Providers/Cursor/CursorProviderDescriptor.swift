@@ -3,14 +3,35 @@ import SweetCookieKit
 
 public enum CursorProviderDescriptor {
     public static let descriptor: ProviderDescriptor = Self.makeDescriptor()
-    private static let credentials = ProviderCredentialAdapter(tokenAccountSupport: TokenAccountSupport(
-        title: "Session tokens",
-        subtitle: "Store multiple Cursor Cookie headers.",
-        placeholder: "Cookie: …",
-        injection: .cookieHeader,
-        requiresManualCookieSource: true,
-        cookieName: nil,
-        selectedAccountRequiresManualCookieSource: true))
+    private static let credentials = ProviderCredentialAdapter(
+        environmentProjections: [
+            ProviderCredentialEnvironmentProjection(
+                key: CursorProxyConfiguration.environmentKey,
+                precedence: .config,
+                value: { $0.sanitizedCursorProxyURL }),
+        ],
+        tokenAccountSupport: TokenAccountSupport(
+            title: "Session tokens",
+            subtitle: "Store multiple Cursor Cookie headers.",
+            placeholder: "Cookie: …",
+            injection: .cookieHeader,
+            requiresManualCookieSource: true,
+            cookieName: nil,
+            selectedAccountRequiresManualCookieSource: true),
+        configValidator: { config in
+            guard let raw = config.sanitizedCursorProxyURL else { return [] }
+            do {
+                _ = try CursorProxyConfiguration.parse(raw)
+                return []
+            } catch {
+                return [CodexBarConfigIssue(
+                    severity: .error,
+                    provider: .cursor,
+                    field: "cursorProxyURL",
+                    code: "invalid_proxy_url",
+                    message: error.localizedDescription)]
+            }
+        })
 
     /// Active Cursor sessions often live only in Safari; Chromium profiles may carry stale tokens.
     private static var browserCookieOrder: BrowserCookieImportOrder? {
@@ -122,7 +143,11 @@ public enum CursorProviderDescriptor {
                     false
                     #endif
                 }),
-            nativeAppBundleIdentifiers: ["com.todesktop.230313mzl4w4u92"])
+            nativeAppBundleIdentifiers: ["com.todesktop.230313mzl4w4u92"],
+            configNormalizer: { config in
+                let trimmed = config.sanitizedCursorProxyURL
+                config.cursorProxyURL = (try? CursorProxyConfiguration.parse(trimmed))?.urlString ?? trimmed
+            })
     }
 
     private static var supportsCostCommand: Bool {
@@ -198,16 +223,18 @@ struct CursorStatusFetchStrategy: ProviderFetchStrategy {
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
-        let probe = CursorStatusProbe(browserDetection: context.browserDetection)
         let manual = context.settings?.cursor?.cookieSource == .manual
             ? (context.settings?.cursor?.manualCookieHeader ?? "") : nil
         let logger: ((String) -> Void)? = context.verbose
             ? { message in CodexBarLog.logger(LogCategories.provider(.cursor)).verbose(message) }
             : nil
-        let snap = try await probe.fetch(
-            cookieHeaderOverride: manual,
-            allowAppAuthFallback: context.sourceMode != .web,
-            logger: logger)
+        let snap = try await CursorProxyConfiguration.withTransport(environment: context.env) { transport in
+            let probe = CursorStatusProbe(browserDetection: context.browserDetection, urlSession: transport)
+            return try await probe.fetch(
+                cookieHeaderOverride: manual,
+                allowAppAuthFallback: context.sourceMode != .web,
+                logger: logger)
+        }
         return self.makeResult(
             usage: snap.toUsageSnapshot(),
             sourceLabel: "web")

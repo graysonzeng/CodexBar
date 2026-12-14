@@ -2869,3 +2869,5 @@
 "Proxy URL" = "代理 URL";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "選用。透過 HTTP、HTTPS 或 SOCKS5 代理路由 agy CLI 與 Google OAuth 請求。也可透過 ANTIGRAVITY_PROXY_URL 設定。";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";
+"Optional. Routes Cursor API requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via CURSOR_PROXY_URL." = "選用。透過 HTTP、HTTPS 或 SOCKS5 代理傳送 Cursor API 請求。也可透過 CURSOR_PROXY_URL 設定。";
+"http://127.0.0.1:17986" = "http://127.0.0.1:17986";

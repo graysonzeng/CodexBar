@@ -2889,3 +2889,5 @@
 "Proxy URL" = "Proxy-URL";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Optional. Leitet Anfragen von agy CLI und Google OAuth über einen HTTP-, HTTPS- oder SOCKS5-Proxy weiter. Kann auch über ANTIGRAVITY_PROXY_URL festgelegt werden.";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";
+"Optional. Routes Cursor API requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via CURSOR_PROXY_URL." = "Optional. Leitet Anfragen an die Cursor-API über einen HTTP-, HTTPS- oder SOCKS5-Proxy weiter. Kann auch über CURSOR_PROXY_URL festgelegt werden.";
+"http://127.0.0.1:17986" = "http://127.0.0.1:17986";

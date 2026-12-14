@@ -2895,3 +2895,5 @@
 "Proxy URL" = "عنوان URL للوكيل";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "اختياري. يوجّه طلبات agy CLI وGoogle OAuth عبر وكيل HTTP أو HTTPS أو SOCKS5. يمكن تعيينه أيضًا عبر ANTIGRAVITY_PROXY_URL.";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";
+"Optional. Routes Cursor API requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via CURSOR_PROXY_URL." = "اختياري. يوجّه طلبات Cursor API عبر وكيل HTTP أو HTTPS أو SOCKS5. يمكن تعيينه أيضًا عبر CURSOR_PROXY_URL.";
+"http://127.0.0.1:17986" = "http://127.0.0.1:17986";

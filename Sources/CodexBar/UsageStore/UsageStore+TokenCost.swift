@@ -167,10 +167,9 @@ extension UsageStore {
         let claudeDirectory = provider == .claude ? self.claudeTokenCostConfigDirectory : nil
         let effectiveIncludePiSessions = includePiSessions && claudeDirectory == nil
         // Provider-specific by design: Codex local ledger skips models.dev pricing refresh;
-        // Bedrock and CLIProxyAPI rebuild the fetch environment so AWS/gateway credentials
-        // are not inherited from process env.
+        // Bedrock and CLIProxyAPI resolve provider credentials; Cursor projects its configured proxy.
         let allowPricingRefresh = provider != .codex || !self.settings.codexLocalSessionCostLedgerEnabled
-        let environment = (provider == .bedrock || provider == .cliproxyapi)
+        let environment = (provider == .bedrock || provider == .cliproxyapi || provider == .cursor)
             ? ProviderRegistry.makeEnvironment(
                 base: self.environmentBase,
                 provider: provider,

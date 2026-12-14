@@ -125,6 +125,7 @@ struct DashboardSnapshotProducer: Sendable {
                     do {
                         let snapshot = try await costFetcher.loadTokenSnapshot(
                             provider: provider,
+                            environment: CodexBarCLI.costEnvironment(for: provider, config: config),
                             antigravityAdditionalProfileHomes:
                             config.providerConfig(for: provider.instanceID)?.antigravityAdditionalProfileHomes ?? [],
                             forceRefresh: false,

@@ -123,6 +123,7 @@ extension SettingsStore {
         _ = self.codexCookieHeader
         _ = self.claudeCookieHeader
         _ = self.cursorCookieHeader
+        _ = self.cursorProxyURL
         _ = self.opencodeCookieHeader
         _ = self.opencodeWorkspaceID
         _ = self.opencodegoCookieHeader

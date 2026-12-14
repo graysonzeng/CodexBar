@@ -5,16 +5,23 @@ import FoundationNetworking
 
 #if os(Linux)
 extension CursorStatusProbe {
-    private static let httpClient = Self.makeHTTPClient()
+    static let httpClient = Self.makeHTTPClient()
 
     static func makeHTTPClient(
         configuration: URLSessionConfiguration = ProviderHTTPClient.defaultConfiguration()) -> ProviderHTTPClient
+    {
+        ProviderHTTPClient(session: ProviderHTTPClient.redirectGuardedSession(
+            configuration: self.isolatedHTTPConfiguration(configuration)))
+    }
+
+    static func isolatedHTTPConfiguration(
+        _ configuration: URLSessionConfiguration = ProviderHTTPClient.defaultConfiguration()) -> URLSessionConfiguration
     {
         // FoundationNetworking can overwrite an explicit Cookie header from its process-local cookie jar.
         configuration.httpShouldSetCookies = false
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
-        return ProviderHTTPClient(session: ProviderHTTPClient.redirectGuardedSession(configuration: configuration))
+        return configuration
     }
 
     init(

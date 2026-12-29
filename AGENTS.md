@@ -11,6 +11,7 @@
 - Quick build/test: `swift build` (debug) or `swift build -c release`; `make test` for the sharded full suite.
 - Package locally: `./Scripts/package_app.sh` to refresh `CodexBar.app`, then restart with `pkill -x CodexBar || pkill -f CodexBar.app || true; cd /Users/steipete/Projects/codexbar && open -n /Users/steipete/Projects/codexbar/CodexBar.app`.
 - Release publication is owned by `.github/workflows/release.yml`; use its default dry-run dispatch to rehearse. Repo build/signing stays in `Scripts/sign-and-notarize.sh`; see `docs/RELEASING.md`.
+- Grok Build macOS Cloud Agents: `.cursor/environment.json` pins Xcode 27.2 and bootstraps lint tools + `swift build`. Keep a Python with `os.waitid(..., WNOWAIT)` first on `PATH` (image default: `/opt/rlp/python-bin`, or Homebrew `python@3.14`) for `make test` / `make test-fast`. Ad-hoc `.app` packaging works via `CODEXBAR_SIGNING=adhoc ./Scripts/package_app.sh`; Developer ID signing, notarization, and Sparkle publish need local/CI secrets and are out of scope for the cloud VM.
 
 ## Coding Style & Naming
 - Enforce SwiftFormat/SwiftLint: run `swiftformat Sources Tests` and `swiftlint --strict`. 4-space indent, 120-char lines, explicit `self` is intentional—do not remove.

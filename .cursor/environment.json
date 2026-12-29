@@ -1,0 +1,7 @@
+{
+  "platform": "macos",
+  "macos": {
+    "xcode": "27.2"
+  },
+  "install": "[ ! -d '/agent/repos/CodexBar' ] || cd '/agent/repos/CodexBar' || exit $?\nexport PATH=\"/opt/rlp/python-bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH\"\nexport GIT_TERMINAL_PROMPT=0\n# SwiftPM URLSession can hang on Keychain prompts when a github.com internet password exists.\n# Git auth for this environment uses url.insteadOf, so removing that Keychain item is safe.\nsecurity delete-internet-password -s github.com >/dev/null 2>&1 || true\n./Scripts/install_lint_tools.sh\nswift package resolve\nswift build"
+}

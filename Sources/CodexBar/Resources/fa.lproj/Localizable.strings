@@ -2889,9 +2889,15 @@
 "Defaults to http://127.0.0.1:8317. HTTPS required except loopback/private-network HTTP." = "پیش‌فرض http://127.0.0.1:8317 است. HTTPS الزامی است مگر HTTP در لوپ‌بک یا شبکه خصوصی.";
 "http://127.0.0.1:8317" = "http://127.0.0.1:8317";
 "auth_index (optional)" = "auth_index (اختیاری)";
-"Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "محدود کردن نوسازی به یک اعتبارنامه. مقدار خالی Codex، Gemini، Antigravity و Grok را اسکن می‌کند.";
+"Limit refresh to one credential. Empty scans Codex, Claude, Gemini, Antigravity, and Grok." = "محدود کردن نوسازی به یک اعتبارنامه. مقدار خالی Codex، Claude، Gemini، Antigravity و Grok را اسکن می‌کند.";
 "auth_index…" = "auth_index…";
-"Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "سهمیه Codex، Gemini، Antigravity و Grok را از طریق CLIProxyAPI api-call می‌خواند.";
+"Reads Codex, Claude, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "سهمیه Codex، Claude، Gemini، Antigravity و Grok را از طریق CLIProxyAPI api-call می‌خواند.";
+"Codex 5-hour" = "Codex 5س";
+"Codex weekly" = "Codex هفتگی";
+"Claude 5-hour" = "Claude 5س";
+"Claude weekly" = "Claude هفتگی";
+"Grok weekly" = "Grok هفتگی";
+"Grok monthly" = "Grok ماهانه";
 "Proxy URL" = "نشانی URL پروکسی";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "اختیاری. درخواست‌های agy CLI و Google OAuth را از طریق پروکسی HTTP،‏ HTTPS یا SOCKS5 هدایت می‌کند. همچنین می‌توان آن را با ANTIGRAVITY_PROXY_URL تنظیم کرد.";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";

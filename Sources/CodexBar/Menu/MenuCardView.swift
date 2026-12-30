@@ -1217,6 +1217,16 @@ extension UsageMenuCardView.Model {
 
     private static func metrics(input: Input) -> [Metric] {
         guard let snapshot = input.snapshot else { return [] }
+        let menuCard = ProviderDescriptorRegistry.descriptor(for: input.provider).presentation.menuCard
+        if menuCard.replacesPrimaryAndSecondaryWithExtraRateWindows,
+           !(snapshot.extraRateWindows ?? []).isEmpty
+        {
+            let percentStyle: PercentStyle = input.usageBarsShowUsed ? .used : .left
+            return Self.blockingQuotaMetrics(
+                Self.extraRateWindowMetrics(snapshot: snapshot, input: input, percentStyle: percentStyle),
+                input: input,
+                snapshot: snapshot)
+        }
         if input.provider == .antigravity {
             return Self.antigravityMetrics(input: input, snapshot: snapshot)
         }

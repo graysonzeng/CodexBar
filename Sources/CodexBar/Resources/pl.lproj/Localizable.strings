@@ -2888,9 +2888,15 @@
 "Defaults to http://127.0.0.1:8317. HTTPS required except loopback/private-network HTTP." = "Domyślnie http://127.0.0.1:8317. Wymagany HTTPS, z wyjątkiem HTTP dla pętli zwrotnej i sieci prywatnej.";
 "http://127.0.0.1:8317" = "http://127.0.0.1:8317";
 "auth_index (optional)" = "auth_index (opcjonalne)";
-"Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "Ogranicz odświeżanie do jednego poświadczenia. Puste pole skanuje Codex, Gemini, Antigravity i Grok.";
+"Limit refresh to one credential. Empty scans Codex, Claude, Gemini, Antigravity, and Grok." = "Ogranicz odświeżanie do jednego poświadczenia. Puste pole skanuje Codex, Claude, Gemini, Antigravity i Grok.";
 "auth_index…" = "auth_index…";
-"Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Odczytuje limity Codex, Gemini, Antigravity i Grok przez CLIProxyAPI api-call.";
+"Reads Codex, Claude, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Odczytuje limity Codex, Claude, Gemini, Antigravity i Grok przez CLIProxyAPI api-call.";
+"Codex 5-hour" = "Codex 5godz";
+"Codex weekly" = "Codex tygodniowo";
+"Claude 5-hour" = "Claude 5godz";
+"Claude weekly" = "Claude tygodniowo";
+"Grok weekly" = "Grok tygodniowo";
+"Grok monthly" = "Grok miesięcznie";
 "Proxy URL" = "Adres URL proxy";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Opcjonalne. Kieruje żądania agy CLI i Google OAuth przez serwer proxy HTTP, HTTPS lub SOCKS5. Można też ustawić przez ANTIGRAVITY_PROXY_URL.";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";

@@ -473,6 +473,17 @@ enum DashboardSnapshotBuilder {
         if provider == .antigravity, let windows = self.antigravityQuotaSummaryWindows(usage) {
             return windows
         }
+        if let provider {
+            let presentation = ProviderDescriptorRegistry.descriptor(for: provider).presentation
+            if presentation.menuCard.replacesPrimaryAndSecondaryWithExtraRateWindows {
+                let extraWindows = presentation.extraRateWindows(snapshot: usage)
+                if !extraWindows.isEmpty {
+                    return extraWindows.map {
+                        self.makeWindow(kind: $0.id, label: $0.title, window: $0.window)
+                    }
+                }
+            }
+        }
         let labels = self.rateWindowLabels(provider: provider, metadata: metadata, usage: usage)
         var windows: [DashboardWindowPayload] = []
         // Provider-specific by design: Amp subscription payloads model balance and orb as non-time-window kinds.

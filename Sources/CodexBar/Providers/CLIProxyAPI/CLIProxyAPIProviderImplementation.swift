@@ -73,7 +73,7 @@ struct CLIProxyAPIProviderImplementation: ProviderImplementation {
             ProviderSettingsFieldDescriptor(
                 id: "cliproxyapi-auth-index",
                 title: "auth_index (optional)",
-                subtitle: "Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok.",
+                subtitle: "Limit refresh to one credential. Empty scans Codex, Claude, Gemini, Antigravity, and Grok.",
                 kind: .plain,
                 placeholder: "auth_index…",
                 binding: context.providerConfigBinding(.workspace),

@@ -2886,9 +2886,15 @@
 "Defaults to http://127.0.0.1:8317. HTTPS required except loopback/private-network HTTP." = "Типово http://127.0.0.1:8317. Потрібен HTTPS, крім HTTP у loopback або приватній мережі.";
 "http://127.0.0.1:8317" = "http://127.0.0.1:8317";
 "auth_index (optional)" = "auth_index (необов'язково)";
-"Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "Обмежити оновлення одним обліковим записом. Порожнє поле сканує Codex, Gemini, Antigravity та Grok.";
+"Limit refresh to one credential. Empty scans Codex, Claude, Gemini, Antigravity, and Grok." = "Обмежити оновлення одним обліковим записом. Порожнє поле сканує Codex, Claude, Gemini, Antigravity та Grok.";
 "auth_index…" = "auth_index…";
-"Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Зчитує квоти Codex, Gemini, Antigravity та Grok через CLIProxyAPI api-call.";
+"Reads Codex, Claude, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Зчитує квоти Codex, Claude, Gemini, Antigravity та Grok через CLIProxyAPI api-call.";
+"Codex 5-hour" = "Codex 5 год";
+"Codex weekly" = "Codex за тиждень";
+"Claude 5-hour" = "Claude 5 год";
+"Claude weekly" = "Claude за тиждень";
+"Grok weekly" = "Grok за тиждень";
+"Grok monthly" = "Grok за місяць";
 "Proxy URL" = "URL проксі";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Необов’язково. Спрямовує запити agy CLI та Google OAuth через проксі HTTP, HTTPS або SOCKS5. Також можна задати через ANTIGRAVITY_PROXY_URL.";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";

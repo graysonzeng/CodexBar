@@ -16,9 +16,10 @@ public enum CLIProxyAPIError: LocalizedError, Sendable {
             "CLIProxyAPI management URL is invalid."
         case let .missingAuth(authIndex):
             if let authIndex, !authIndex.isEmpty {
-                "CLIProxyAPI did not find auth_index \(authIndex) among Codex/Gemini/Antigravity/Grok credentials."
+                "CLIProxyAPI did not find auth_index \(authIndex) among "
+                    + "Codex/Claude/Gemini/Antigravity/Grok credentials."
             } else {
-                "CLIProxyAPI has no available Codex, Gemini, Antigravity, or Grok auth entry."
+                "CLIProxyAPI has no available Codex, Claude, Gemini, Antigravity, or Grok auth entry."
             }
         case let .managementRequestFailed(status, message):
             if let message, !message.isEmpty {
@@ -40,6 +41,7 @@ public enum CLIProxyAPIError: LocalizedError, Sendable {
 
 public enum CLIProxyAPIAuthKind: String, Sendable {
     case codex
+    case claude
     case gemini
     case antigravity
     case grok
@@ -48,6 +50,7 @@ public enum CLIProxyAPIAuthKind: String, Sendable {
         // Provider-specific by design: these cases are CLIProxyAPI auth kinds, not CodexBar provider IDs.
         switch self {
         case .codex: "Codex"
+        case .claude: "Claude"
         case .gemini: "Gemini"
         case .antigravity: "Antigravity"
         case .grok: "Grok"
@@ -55,9 +58,10 @@ public enum CLIProxyAPIAuthKind: String, Sendable {
     }
 
     fileprivate var matchingValues: Set<String> {
-        // Provider-specific by design: CLIProxyAPI oauth aliases reuse Codex/Gemini/Antigravity/Grok/xAI names.
+        // Provider-specific by design: CLIProxyAPI oauth aliases reuse Codex/Claude/Gemini/Antigravity/Grok/xAI names.
         switch self {
         case .codex: ["codex"]
+        case .claude: ["claude", "anthropic"]
         case .gemini: ["gemini", "gemini-cli"]
         case .antigravity: ["antigravity"]
         case .grok: ["xai", "grok", "x-ai", "x.ai"]
@@ -89,6 +93,17 @@ public struct CLIProxyAPIGeminiQuotaResponse: Sendable, Equatable {
     public let buckets: [CLIProxyAPIGeminiQuotaBucket]
 }
 
+public struct CLIProxyAPIClaudeUsageWindow: Sendable, Equatable {
+    public let utilization: Double?
+    public let resetsAt: Date?
+}
+
+public struct CLIProxyAPIClaudeUsageResponse: Sendable, Equatable {
+    public let fiveHour: CLIProxyAPIClaudeUsageWindow?
+    public let sevenDay: CLIProxyAPIClaudeUsageWindow?
+    public let sevenDayOAuthApps: CLIProxyAPIClaudeUsageWindow?
+}
+
 public struct CLIProxyAPIManagementClient: Sendable {
     public static let maxAccountsPerRefresh = 12
     private static let geminiQuotaURL = "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota"
@@ -104,6 +119,12 @@ public struct CLIProxyAPIManagementClient: Sendable {
     private static let codexUsageURL = "https://chatgpt.com/backend-api/wham/usage"
     private static let codexUserAgent =
         "codex_cli_rs/0.76.0 (Debian 13.0.0; x86_64) WindowsTerminal"
+    private static let claudeUsageURL = "https://api.anthropic.com/api/oauth/usage"
+    private static let claudeHeaders = [
+        "Authorization": "Bearer $TOKEN$",
+        "anthropic-beta": "oauth-2025-04-20",
+        "Accept": "application/json",
+    ]
     private static let grokHeaders = [
         "Authorization": "Bearer $TOKEN$",
         "x-xai-token-auth": "xai-grok-cli",
@@ -158,11 +179,9 @@ public struct CLIProxyAPIManagementClient: Sendable {
 
     public func listAuths() async throws -> [CLIProxyAPIResolvedAuth] {
         let response = try await self.fetchAuthFiles()
-        let mapped = response.files.compactMap { self.mapResolvedAuth($0) }
-        let enabled = mapped.filter { auth in
-            response.files.first { $0.authIndex == auth.authIndex }?.disabled != true
-        }
-        let pool = enabled.isEmpty ? mapped : enabled
+        let pool = response.files
+            .filter { $0.disabled != true }
+            .compactMap { self.mapResolvedAuth($0) }
         let preferred = self.settings.authIndex
         if let preferred, !preferred.isEmpty {
             let matched = pool.filter { $0.authIndex == preferred }
@@ -195,6 +214,24 @@ public struct CLIProxyAPIManagementClient: Sendable {
             data: nil)
         do {
             return try JSONDecoder().decode(CodexUsageResponse.self, from: payload)
+        } catch {
+            throw CLIProxyAPIError.decodeFailed(error.localizedDescription)
+        }
+    }
+
+    public func fetchClaudeUsage(auth: CLIProxyAPIResolvedAuth) async throws -> CLIProxyAPIClaudeUsageResponse {
+        let payload = try await self.apiCall(
+            authIndex: auth.authIndex,
+            method: "GET",
+            url: Self.claudeUsageURL,
+            header: Self.claudeHeaders,
+            data: nil)
+        do {
+            let decoded = try JSONDecoder().decode(ClaudeUsageResponsePayload.self, from: payload)
+            return CLIProxyAPIClaudeUsageResponse(
+                fiveHour: decoded.fiveHour.map(Self.mapClaudeWindow),
+                sevenDay: decoded.sevenDay.map(Self.mapClaudeWindow),
+                sevenDayOAuthApps: decoded.sevenDayOAuthApps.map(Self.mapClaudeWindow))
         } catch {
             throw CLIProxyAPIError.decodeFailed(error.localizedDescription)
         }
@@ -272,7 +309,7 @@ public struct CLIProxyAPIManagementClient: Sendable {
                 return CLIProxyAPIGeminiQuotaBucket(
                     modelID: modelID,
                     remainingFraction: remainingFraction,
-                    resetTime: Self.parseGeminiResetDate(bucket.resetTime))
+                    resetTime: ISO8601DateParser.parse(bucket.resetTime))
             }
             return CLIProxyAPIGeminiQuotaResponse(buckets: buckets)
         } catch {
@@ -393,9 +430,11 @@ public struct CLIProxyAPIManagementClient: Sendable {
         let authIndex = auth.authIndex?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !authIndex.isEmpty else { return nil }
         let kind: CLIProxyAPIAuthKind
-        // Provider-specific by design: CLIProxyAPI auth types share Codex/Gemini/Antigravity/Grok names.
+        // Provider-specific by design: CLIProxyAPI auth types share Codex/Claude/Gemini/Antigravity/Grok names.
         if CLIProxyAPIAuthKind.codex.matches(provider: auth.provider, type: auth.type) {
             kind = .codex
+        } else if CLIProxyAPIAuthKind.claude.matches(provider: auth.provider, type: auth.type) {
+            kind = .claude
         } else if CLIProxyAPIAuthKind.gemini.matches(provider: auth.provider, type: auth.type) {
             kind = .gemini
         } else if CLIProxyAPIAuthKind.antigravity.matches(provider: auth.provider, type: auth.type) {
@@ -413,13 +452,10 @@ public struct CLIProxyAPIManagementClient: Sendable {
             planType: Self.cleaned(auth.idToken?.planType))
     }
 
-    private static func parseGeminiResetDate(_ raw: String?) -> Date? {
-        guard let raw else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: raw) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: raw)
+    private static func mapClaudeWindow(_ payload: ClaudeUsageWindowPayload) -> CLIProxyAPIClaudeUsageWindow {
+        CLIProxyAPIClaudeUsageWindow(
+            utilization: payload.utilization,
+            resetsAt: ISO8601DateParser.parse(payload.resetsAt))
     }
 
     private static func cleaned(_ raw: String?) -> String? {
@@ -509,5 +545,27 @@ private struct GeminiQuotaBucketPayload: Decodable {
         case remainingFraction
         case resetTime
         case modelID = "modelId"
+    }
+}
+
+private struct ClaudeUsageResponsePayload: Decodable {
+    let fiveHour: ClaudeUsageWindowPayload?
+    let sevenDay: ClaudeUsageWindowPayload?
+    let sevenDayOAuthApps: ClaudeUsageWindowPayload?
+
+    enum CodingKeys: String, CodingKey {
+        case fiveHour = "five_hour"
+        case sevenDay = "seven_day"
+        case sevenDayOAuthApps = "seven_day_oauth_apps"
+    }
+}
+
+private struct ClaudeUsageWindowPayload: Decodable {
+    let utilization: Double?
+    let resetsAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case utilization
+        case resetsAt = "resets_at"
     }
 }

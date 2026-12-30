@@ -2877,9 +2877,15 @@
 "Defaults to http://127.0.0.1:8317. HTTPS required except loopback/private-network HTTP." = "默认为 http://127.0.0.1:8317。除回环地址或私网 HTTP 外，必须使用 HTTPS。";
 "http://127.0.0.1:8317" = "http://127.0.0.1:8317";
 "auth_index (optional)" = "auth_index（可选）";
-"Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "仅刷新单个凭据；留空则扫描 Codex、Gemini、Antigravity 和 Grok。";
+"Limit refresh to one credential. Empty scans Codex, Claude, Gemini, Antigravity, and Grok." = "仅刷新单个凭据；留空则扫描 Codex、Claude、Gemini、Antigravity 和 Grok。";
 "auth_index…" = "auth_index…";
-"Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "通过 CLIProxyAPI api-call 读取 Codex、Gemini、Antigravity 和 Grok 额度。";
+"Reads Codex, Claude, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "通过 CLIProxyAPI api-call 读取 Codex、Claude、Gemini、Antigravity 和 Grok 额度。";
+"Codex 5-hour" = "Codex 5 小时";
+"Codex weekly" = "Codex 每周";
+"Claude 5-hour" = "Claude 5 小时";
+"Claude weekly" = "Claude 每周";
+"Grok weekly" = "Grok 每周";
+"Grok monthly" = "Grok 每月";
 "Proxy URL" = "代理 URL";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "可选。通过 HTTP、HTTPS 或 SOCKS5 代理路由 agy CLI 和 Google OAuth 请求。也可通过 ANTIGRAVITY_PROXY_URL 设置。";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";

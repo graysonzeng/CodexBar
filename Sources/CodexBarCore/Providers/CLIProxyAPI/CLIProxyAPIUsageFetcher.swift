@@ -34,11 +34,14 @@ public enum CLIProxyAPIUsageFetcher {
         auth: CLIProxyAPIResolvedAuth,
         client: CLIProxyAPIManagementClient) async throws -> CLIProxyAPIAccountUsage?
     {
-        // Provider-specific by design: CLIProxyAPI quota fetch is keyed by CPA auth kind, including Grok/xAI.
+        // Provider-specific by design: CLIProxyAPI quota fetch is keyed by CPA auth kind, including Claude & Grok.
         switch auth.kind {
         case .codex:
             let usage = try await client.fetchCodexUsage(auth: auth)
             return CLIProxyAPISnapshotMapper.accountUsage(auth: auth, codex: usage)
+        case .claude:
+            let usage = try await client.fetchClaudeUsage(auth: auth)
+            return CLIProxyAPISnapshotMapper.accountUsage(auth: auth, claude: usage)
         case .gemini, .antigravity:
             let quota = try await client.fetchGeminiLikeQuota(auth: auth)
             return CLIProxyAPISnapshotMapper.accountUsage(auth: auth, gemini: quota)

@@ -1042,6 +1042,33 @@ extension UsageMenuCardView.Model {
             } else {
                 nil
             }
+            let warningMarkerPercents: [Double] = if menuCard.showsExtraRateWindowMarkers, usageKnown {
+                switch namedWindow.window.windowMinutes {
+                case 300:
+                    Self.warningMarkerPercents(
+                        thresholds: input.quotaWarningThresholds[.session],
+                        showUsed: input.usageBarsShowUsed)
+                case 10080:
+                    Self.warningMarkerPercents(
+                        thresholds: input.quotaWarningThresholds[.weekly],
+                        showUsed: input.usageBarsShowUsed)
+                default:
+                    []
+                }
+            } else {
+                []
+            }
+            let workdayMarkerPercents: [Double] = if menuCard.showsExtraRateWindowMarkers,
+                                                     usageKnown,
+                                                     input.workdayTickAppearance != .hidden,
+                                                     namedWindow.window.windowMinutes == 10080
+            {
+                workDayMarkerPercents(
+                    workDays: input.workDaysPerWeek,
+                    windowMinutes: namedWindow.window.windowMinutes)
+            } else {
+                []
+            }
             var metric = Metric(
                 id: namedWindow.id,
                 title: title,
@@ -1058,6 +1085,9 @@ extension UsageMenuCardView.Model {
                 pacePercent: usageKnown ? paceDetail?.pacePercent : nil,
                 detailIsPaceDerived: paceDetail?.isPaceDerived ?? false,
                 paceOnTop: paceDetail?.paceOnTop ?? true,
+                warningMarkerPercents: warningMarkerPercents,
+                workdayMarkerPercents: workdayMarkerPercents,
+                workdayTickAppearance: menuCard.showsExtraRateWindowMarkers ? input.workdayTickAppearance : .subtle,
                 sessionEquivalentDetail: usageKnown
                     ? Self.sessionEquivalentDetail(
                         input: input,
@@ -1145,6 +1175,9 @@ extension UsageMenuCardView.Model {
         input: Input) -> PaceDetail?
     {
         if let detail = resetWindowPaceDetail(window: window, input: input) { return detail }
+        if ProviderDescriptorRegistry.descriptor(for: provider).presentation.menuCard.showsExtraRateWindowPace {
+            return self.standardExtraRateWindowPaceDetail(provider: provider, window: window, input: input)
+        }
         // Provider-specific by design: extra-window pacing covers Codex, Claude, Antigravity, and Cursor 7-day extras.
         if provider == .claude || provider == .cursor, window.windowMinutes != 10080 {
             return nil
@@ -1152,6 +1185,14 @@ extension UsageMenuCardView.Model {
         guard provider == .codex || provider == .claude || provider == .antigravity || provider == .cursor else {
             return nil
         }
+        return self.standardExtraRateWindowPaceDetail(provider: provider, window: window, input: input)
+    }
+
+    private static func standardExtraRateWindowPaceDetail(
+        provider: UsageProvider,
+        window: RateWindow,
+        input: Input) -> PaceDetail?
+    {
         switch window.windowMinutes {
         case 300:
             return self.sessionPaceDetail(

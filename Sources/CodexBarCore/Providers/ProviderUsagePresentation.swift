@@ -315,6 +315,9 @@ public struct ProviderMenuCardPresentation: Sendable {
     public let usesRawPrimaryResetDescription: Bool
     public let resetWindowUsesWeeklyPace: Bool
     public let hidesPaceCaptions: Bool
+    public let replacesPrimaryAndSecondaryWithExtraRateWindows: Bool
+    public let showsExtraRateWindowPace: Bool
+    public let showsExtraRateWindowMarkers: Bool
     public let blockingQuota: (windowID: String, message: String)?
 
     public init(
@@ -343,6 +346,9 @@ public struct ProviderMenuCardPresentation: Sendable {
         usesRawPrimaryResetDescription: Bool = false,
         resetWindowUsesWeeklyPace: Bool = false,
         hidesPaceCaptions: Bool = false,
+        replacesPrimaryAndSecondaryWithExtraRateWindows: Bool = false,
+        showsExtraRateWindowPace: Bool = false,
+        showsExtraRateWindowMarkers: Bool = false,
         blockingQuota: (windowID: String, message: String)? = nil)
     {
         self.usageNotesResolver = usageNotesResolver
@@ -370,6 +376,9 @@ public struct ProviderMenuCardPresentation: Sendable {
         self.usesRawPrimaryResetDescription = usesRawPrimaryResetDescription
         self.resetWindowUsesWeeklyPace = resetWindowUsesWeeklyPace
         self.hidesPaceCaptions = hidesPaceCaptions
+        self.replacesPrimaryAndSecondaryWithExtraRateWindows = replacesPrimaryAndSecondaryWithExtraRateWindows
+        self.showsExtraRateWindowPace = showsExtraRateWindowPace
+        self.showsExtraRateWindowMarkers = showsExtraRateWindowMarkers
         self.blockingQuota = blockingQuota
     }
 

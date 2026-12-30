@@ -2884,9 +2884,15 @@
 "Defaults to http://127.0.0.1:8317. HTTPS required except loopback/private-network HTTP." = "Standard är http://127.0.0.1:8317. HTTPS krävs utom HTTP på loopback eller privat nätverk.";
 "http://127.0.0.1:8317" = "http://127.0.0.1:8317";
 "auth_index (optional)" = "auth_index (valfritt)";
-"Limit refresh to one credential. Empty scans Codex, Gemini, Antigravity, and Grok." = "Begränsa uppdatering till en inloggning. Tomt skannar Codex, Gemini, Antigravity och Grok.";
+"Limit refresh to one credential. Empty scans Codex, Claude, Gemini, Antigravity, and Grok." = "Begränsa uppdatering till en inloggning. Tomt skannar Codex, Claude, Gemini, Antigravity och Grok.";
 "auth_index…" = "auth_index…";
-"Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Läser kvot för Codex, Gemini, Antigravity och Grok via CLIProxyAPI api-call.";
+"Reads Codex, Claude, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call." = "Läser kvot för Codex, Claude, Gemini, Antigravity och Grok via CLIProxyAPI api-call.";
+"Codex 5-hour" = "Codex 5t";
+"Codex weekly" = "Codex per vecka";
+"Claude 5-hour" = "Claude 5t";
+"Claude weekly" = "Claude per vecka";
+"Grok weekly" = "Grok per vecka";
+"Grok monthly" = "Grok per månad";
 "Proxy URL" = "Proxy-URL";
 "Optional. Routes agy CLI and Google OAuth requests through an HTTP, HTTPS, or SOCKS5 proxy. Can also be set via ANTIGRAVITY_PROXY_URL." = "Valfritt. Dirigerar förfrågningar från agy CLI och Google OAuth via en HTTP-, HTTPS- eller SOCKS5-proxy. Kan även anges via ANTIGRAVITY_PROXY_URL.";
 "http://127.0.0.1:17985" = "http://127.0.0.1:17985";

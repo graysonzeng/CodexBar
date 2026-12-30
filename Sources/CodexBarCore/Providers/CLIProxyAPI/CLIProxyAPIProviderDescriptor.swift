@@ -38,6 +38,15 @@ public enum CLIProxyAPIProviderDescriptor {
     static func makeDescriptor() -> ProviderDescriptor {
         ProviderDescriptor(
             id: .cliproxyapi,
+            menuBarMetrics: ProviderMenuBarMetricCapabilities(
+                supported: [.automatic, .primary, .secondary],
+                namedExtras: [
+                    "cliproxyapi-codex-5h": "Codex 5-hour",
+                    "cliproxyapi-codex-weekly": "Codex weekly",
+                    "cliproxyapi-claude-5h": "Claude 5-hour",
+                    "cliproxyapi-claude-weekly": "Claude weekly",
+                    "cliproxyapi-grok-weekly": "Grok weekly",
+                ]),
             credentials: self.credentials,
             config: ProviderConfigCapabilities(
                 workspaceIDValidationOrder: 10,
@@ -50,7 +59,7 @@ public enum CLIProxyAPIProviderDescriptor {
                 opusLabel: nil,
                 supportsOpus: false,
                 supportsCredits: false,
-                creditsHint: "Reads Codex, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call.",
+                creditsHint: "Reads Codex, Claude, Gemini, Antigravity, and Grok quota through CLIProxyAPI api-call.",
                 toggleTitle: "Show CLIProxyAPI usage",
                 cliName: "cliproxyapi",
                 defaultEnabled: false,
@@ -78,6 +87,21 @@ public enum CLIProxyAPIProviderDescriptor {
                 menuHintLines: [.literal("Observed by CLIProxyAPI, not a bill")],
                 supportsTokenSnapshot: true,
                 estimateDisclaimer: "Observed by CLIProxyAPI, not a bill"),
+            pace: ProviderPaceCapability(sessionPaceWindowRule: .windowDuration(minutes: 300)),
+            presentation: ProviderUsagePresentation(
+                extraRateWindowSelector: { $0.extraRateWindows ?? [] },
+                iconWindowResolver: { context in
+                    if let primary = context.snapshot.primary {
+                        ProviderUsageWindowPair(primary: primary, secondary: context.snapshot.secondary)
+                    } else {
+                        ProviderUsageWindowPair(primary: context.snapshot.secondary, secondary: nil)
+                    }
+                },
+                menuCard: ProviderMenuCardPresentation(
+                    ignoresObservedQuotaResetBoundaries: true,
+                    replacesPrimaryAndSecondaryWithExtraRateWindows: true,
+                    showsExtraRateWindowPace: true,
+                    showsExtraRateWindowMarkers: true)),
             fetchPlan: ProviderFetchPlan(
                 sourceModes: [.auto, .api],
                 pipeline: ProviderFetchPipeline(resolveStrategies: { _ in [CLIProxyAPIFetchStrategy()] })),

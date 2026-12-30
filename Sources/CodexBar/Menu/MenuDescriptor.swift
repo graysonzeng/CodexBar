@@ -267,7 +267,10 @@ struct MenuDescriptor {
             let presentation = ProviderDescriptorRegistry.descriptor(for: provider).presentation
             let paceVisible = settings.paceVisible && ProviderDescriptorRegistry.descriptor(for: provider).pace
                 .allowsPace(dataConfidence: snap.dataConfidence)
-            if let primary = snap.primary?.measured {
+            let extraWindows = presentation.extraRateWindows(snapshot: snap)
+            let replacesPrimarySecondary = presentation.menuCard.replacesPrimaryAndSecondaryWithExtraRateWindows
+                && !extraWindows.isEmpty
+            if !replacesPrimarySecondary, let primary = snap.primary?.measured {
                 Self.appendRateWindow(
                     entries: &entries,
                     title: labels.primary,
@@ -290,7 +293,7 @@ struct MenuDescriptor {
                     entries.append(.text(paceSummary, .secondary))
                 }
             }
-            if let weekly = snap.secondary {
+            if !replacesPrimarySecondary, let weekly = snap.secondary {
                 let weeklyResetOverride: String? = {
                     let detail = weekly.resetDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard let detail, !detail.isEmpty else { return nil }
@@ -338,10 +341,10 @@ struct MenuDescriptor {
                     showUsed: settings.usageBarsShowUsed,
                     resetOverride: opusResetOverride)
             }
-            for extra in presentation.extraRateWindows(snapshot: snap) {
+            for extra in extraWindows {
                 Self.appendRateWindow(
                     entries: &entries,
-                    title: extra.title,
+                    title: L(extra.title),
                     window: extra.window,
                     resetStyle: resetStyle,
                     showUsed: settings.usageBarsShowUsed,

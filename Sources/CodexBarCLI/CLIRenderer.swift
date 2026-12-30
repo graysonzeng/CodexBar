@@ -46,8 +46,19 @@ enum CLIRenderer {
             metadata: descriptor.metadata,
             snapshot: snapshot)
         var lines: [String] = []
+        let extraWindows = descriptor.presentation.extraRateWindows(snapshot: snapshot)
         if let quotaLanes = Self.antigravityQuotaSummaryLanes(provider: provider, snapshot: snapshot) {
             self.appendNamedRateWindowLines(quotaLanes, context: context, now: now, lines: &lines)
+        } else if descriptor.presentation.menuCard.replacesPrimaryAndSecondaryWithExtraRateWindows,
+                  !extraWindows.isEmpty
+        {
+            self.appendNamedRateWindowLines(
+                extraWindows,
+                context: context,
+                now: now,
+                lines: &lines,
+                usesResetDescriptionAsDetail: descriptor.presentation.menuCard
+                    .extraRateWindowShowsResetDescriptionAsDetail)
         } else {
             self.appendPrimaryLines(
                 provider: provider,
@@ -329,9 +340,14 @@ enum CLIRenderer {
         let labels = descriptor.presentation.rateWindowLabels(
             metadata: descriptor.metadata,
             snapshot: snapshot)
+        let extraWindows = descriptor.presentation.extraRateWindows(snapshot: snapshot)
         let windows: [NamedRateWindow]
         if let quotaLanes = Self.antigravityQuotaSummaryLanes(provider: provider, snapshot: snapshot) {
             windows = quotaLanes
+        } else if descriptor.presentation.menuCard.replacesPrimaryAndSecondaryWithExtraRateWindows,
+                  !extraWindows.isEmpty
+        {
+            windows = extraWindows
         } else {
             let slots: [(String, RateWindow?)] = [
                 (labels.primary, snapshot.primary),
@@ -341,7 +357,7 @@ enum CLIRenderer {
             windows = slots.compactMap { label, window in
                 guard let window, !window.isSyntheticPlaceholder else { return nil }
                 return NamedRateWindow(id: label, title: label, window: window)
-            } + descriptor.presentation.extraRateWindows(snapshot: snapshot)
+            } + extraWindows
         }
         return windows.map {
             self.makeCardMetric(provider: provider, window: $0, resetStyle: resetStyle, now: now)

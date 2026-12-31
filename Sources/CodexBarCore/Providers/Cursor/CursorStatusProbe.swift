@@ -1375,7 +1375,9 @@ public struct CursorStatusProbe: Sendable {
         guard let http = response as? HTTPURLResponse else {
             throw CursorStatusProbeError.networkError(failureMessage ?? "Invalid response")
         }
-        if http.statusCode == 401 { throw CursorStatusProbeError.notLoggedIn }
+        if http.statusCode == 401 || Self.isUnauthenticatedRedirect(http) {
+            throw CursorStatusProbeError.notLoggedIn
+        }
         if http.statusCode == 403 {
             let message = Self.isSecurityChallengeResponse(http: http, data: data)
                 ? "HTTP 403 (blocked by security challenge; check network or proxy)"
@@ -1393,6 +1395,14 @@ public struct CursorStatusProbe: Sendable {
             throw CursorStatusProbeError.parseFailed(
                 "\(decodingLabel) decode failed: \(error.localizedDescription). Raw: \(rawJSON.prefix(200))")
         }
+    }
+
+    static func isUnauthenticatedRedirect(_ response: HTTPURLResponse) -> Bool {
+        guard [301, 302, 303, 307, 308].contains(response.statusCode),
+              let location = response.value(forHTTPHeaderField: "Location"),
+              let host = URL(string: location, relativeTo: response.url)?.host?.lowercased()
+        else { return false }
+        return host == "api.workos.com" || host == "authenticator.cursor.sh"
     }
 
     private static func isSecurityChallengeResponse(http: HTTPURLResponse, data: Data) -> Bool {

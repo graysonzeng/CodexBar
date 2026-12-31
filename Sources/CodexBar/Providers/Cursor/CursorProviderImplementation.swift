@@ -5,6 +5,10 @@ struct CursorProviderImplementation: ProviderImplementation {
     let id: UsageProvider = .cursor
     let supportsLoginFlow: Bool = true
 
+    func makeRuntime() -> (any ProviderRuntime)? {
+        CursorProviderRuntime()
+    }
+
     @MainActor
     func presentation(context _: ProviderPresentationContext) -> ProviderPresentation {
         // Cursor's source is always its web dashboard (versionDetector: nil), so a Version row could
@@ -47,8 +51,17 @@ struct CursorProviderImplementation: ProviderImplementation {
                         off: L("%@ cookies are disabled.", "Cursor"))
                 },
                 trailingText: {
-                    ProviderCookieSourceUI.cachedTrailingText(provider: .cursor)
-                }),
+                    ProviderCookieRefreshAction.trailingText(
+                        provider: .cursor,
+                        cookieSource: context.settings.cursorCookieSource,
+                        context: context)
+                },
+                trailingActions: [
+                    ProviderCookieRefreshAction.descriptor(
+                        provider: .cursor,
+                        cookieSource: { context.settings.cursorCookieSource },
+                        context: context),
+                ]),
         ]
     }
 

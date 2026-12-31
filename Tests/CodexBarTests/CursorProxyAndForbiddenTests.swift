@@ -158,6 +158,43 @@ struct CursorProxyAndForbiddenTests {
         }
     }
 
+    @Test(arguments: ["https://api.workos.com/user_management/authorize?client_id=test", "//AUTHENTICATOR.cursor.sh/"])
+    func `HTTP 307 sign-in redirects reject quota and cost sessions`(location: String) async throws {
+        try await Self.withSessions { probe in
+            let statusProbe = probe(Self.transport(status: 307, headers: ["Location": location]))
+            do {
+                _ = try await statusProbe.fetch(cookieHeaderOverride: "auth=manual")
+                Issue.record("Expected rejected quota session")
+            } catch CursorStatusProbeError.notLoggedIn {}
+            do {
+                _ = try await statusProbe.fetchCostReport(since: nil, until: nil, cookieHeaderOverride: "auth=manual")
+                Issue.record("Expected rejected cost session")
+            } catch CursorStatusProbeError.notLoggedIn {}
+
+            do {
+                _ = try await statusProbe.fetchCostReport(since: nil, until: nil, allowAppAuthFallback: false)
+                Issue.record("Expected exhausted sessions")
+            } catch CursorStatusProbeError.noSessionCookie {}
+            #expect(CookieHeaderCache.load(provider: .cursor) == nil)
+        }
+    }
+
+    @Test
+    func `unrelated HTTP 307 cost redirect preserves the cached session`() async throws {
+        try await Self.withSessions { probe in
+            let cached = try #require(CookieHeaderCache.load(provider: .cursor))
+            let headers = ["Location": "https://api.workos.com.example/"]
+            let statusProbe = probe(Self.transport(status: 307, headers: headers))
+            do {
+                _ = try await statusProbe.fetchCostReport(since: nil, until: nil, allowAppAuthFallback: false)
+                Issue.record("Expected a network error")
+            } catch let CursorStatusProbeError.networkError(message) {
+                #expect(message == "HTTP 307")
+            }
+            #expect(CookieHeaderCache.load(provider: .cursor) == cached)
+        }
+    }
+
     private static func transport(status: Int, headers: [String: String] = [:], body: String = "{}")
         -> ProviderHTTPTransportHandler
     {

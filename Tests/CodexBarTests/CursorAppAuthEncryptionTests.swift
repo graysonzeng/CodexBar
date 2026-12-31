@@ -1,4 +1,5 @@
 import CommonCrypto
+import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
@@ -227,6 +228,53 @@ struct CursorAppAuthEncryptionTests {
                     let session = try #require(try Self.load(envelope))
                     #expect(!session.isUsable)
                 }
+            }
+        }
+    }
+
+    @Test
+    func `fingerprints hash raw plain and encrypted tokens without Keychain`() throws {
+        let plain = try makeCursorAppAuthToken()
+        for token in try [plain, Self.envelope(plain)] {
+            try KeychainAccessPreflight.withCheckGenericPasswordOverrideForTesting { _, _ in
+                Issue.record("Fingerprinting must not inspect Keychain")
+                return .notFound
+            } operation: {
+                let denyRead: @Sendable ([String: Any]) -> (OSStatus, Data?) = { _ in
+                    Issue.record("Fingerprinting must not read Safe Storage")
+                    return (errSecInteractionNotAllowed, nil)
+                }
+                try ChromiumSafeStorage.$readOverrideForTesting.withValue(denyRead) {
+                    try Self.withDatabase(" \n" + token + "\n ") { path in
+                        let expected = SHA256.hash(data: Data(token.utf8))
+                            .map { String(format: "%02x", $0) }.joined()
+                        #expect(CursorAppAuthStore(dbPath: path).accessTokenFingerprintState() == .present(expected))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    func `fingerprints distinguish missing empty and unreadable SQLite state`() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.appendingPathComponent("state.vscdb").path
+        let store = CursorAppAuthStore(dbPath: path)
+        #expect(store.accessTokenFingerprintState() == .absent)
+        try Data("not a database".utf8).write(to: URL(fileURLWithPath: path))
+        #expect(store.accessTokenFingerprintState() == .unavailable)
+        try Self.withDatabase("") { path in
+            var db: OpaquePointer?
+            try #require(sqlite3_open(path, &db) == SQLITE_OK)
+            defer { sqlite3_close(db) }
+            try #require(sqlite3_exec(db, "DELETE FROM ItemTable", nil, nil, nil) == SQLITE_OK)
+            #expect(CursorAppAuthStore(dbPath: path).accessTokenFingerprintState() == .absent)
+        }
+        for token in ["", " \n\t"] {
+            try Self.withDatabase(token) {
+                #expect(CursorAppAuthStore(dbPath: $0).accessTokenFingerprintState() == .absent)
             }
         }
     }

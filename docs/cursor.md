@@ -17,6 +17,14 @@ automatic mode uses cached or stored cookies when available, then falls back to 
 
 Settings omits the Version row because this provider reads web APIs and does not detect a local app or CLI version.
 
+On macOS, choose **Settings → Providers → Cursor → Refresh** in Automatic mode to retry session discovery
+after a browser session stops working or to re-authorize `Cursor Safe Storage`. A failed refresh keeps the
+previously selected session.
+
+Automatic mode watches Cursor.app's `state.vscdb` and `state.vscdb-wal` and reloads usage when the local auth token
+changes, without decrypting Cursor tokens or reading Cursor Safe Storage. A rejected pinned browser session recovers
+from a new local app token automatically; healthy pinned browser sessions stay selected.
+
 ## Data sources + fallback order
 
 Manual cookie configuration is always the explicit override. An empty or whitespace-only Manual header fails without
@@ -90,8 +98,10 @@ entry. A nonblank setting takes precedence over `CURSOR_PROXY_URL`. Use `http://
 `socks5h://` with a host, for example `http://127.0.0.1:17986`. This setting applies to CodexBar's Cursor API calls,
 including usage, cost, and sign-in validation. It does not change the browser's proxy settings or other providers.
 
-For the usage API, HTTP 401 still means the session was rejected. HTTP 403 preserves the session and reports a
-network error. If the message says a security challenge blocked the request, check your network or proxy settings.
+Usage and cost requests treat HTTP 401 and cross-origin redirects (301, 302, 303, 307, 308) to `api.workos.com`
+or `authenticator.cursor.sh` as a rejected session (`.notLoggedIn`). Other redirects do not invalidate the session.
+HTTP 403 on the usage API preserves the session and reports a network error. If the message says a security
+challenge blocked the request, check your network or proxy settings.
 
 ## Add and switch account
 - **Add Account** opens `https://cursor.com/login` in a supported browser.

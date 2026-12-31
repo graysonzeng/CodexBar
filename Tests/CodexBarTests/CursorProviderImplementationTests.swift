@@ -6,6 +6,20 @@ import Testing
 @MainActor
 struct CursorProviderImplementationTests {
     @Test
+    func `Cursor cookie refresh is visible only in automatic mode`() throws {
+        let fixture = try ProviderSettingsDescriptorTests().makeSettingsFixture(suite: #function)
+        fixture.settings.cursorCookieSource = .auto
+        let pickers = CursorProviderImplementation()
+            .settingsPickers(context: fixture.settingsContext(provider: .cursor))
+        let picker = try #require(pickers.first { $0.id == "cursor-cookie-source" })
+        let refresh = try #require(picker.trailingActions.first { $0.id == "cursor-reimport-cookie" })
+        #expect(refresh.isVisible?() == true)
+
+        fixture.settings.cursorCookieSource = .manual
+        #expect(refresh.isVisible?() == false)
+    }
+
+    @Test
     func `menu descriptor shows on demand usage only when optional usage is enabled`() throws {
         let snapshot = UsageSnapshot(
             primary: RateWindow(

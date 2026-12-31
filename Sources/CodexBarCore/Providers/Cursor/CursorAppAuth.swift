@@ -1,4 +1,13 @@
 import Foundation
+#if os(macOS)
+import CryptoKit
+
+package enum CursorAppAuthFingerprintState: Equatable, Sendable {
+    case present(String)
+    case absent
+    case unavailable
+}
+#endif
 
 #if canImport(SQLite3)
 import SQLite3
@@ -190,16 +199,16 @@ protocol CursorAppAuthSessionProviding: Sendable {
     func loadSession() throws -> CursorAppAuthSession?
 }
 
-struct CursorAppAuthStore: CursorAppAuthSessionProviding {
+package struct CursorAppAuthStore: CursorAppAuthSessionProviding {
     private static let defaultDBPath: String = Self.resolveDefaultDBPath()
 
     private let dbPath: String
 
-    init(dbPath: String? = nil) {
+    package init(dbPath: String? = nil) {
         self.dbPath = dbPath ?? Self.defaultDBPath
     }
 
-    static func resolveDefaultDBPath(
+    package static func resolveDefaultDBPath(
         home: String? = nil,
         environment: [String: String] = ProcessInfo.processInfo.environment) -> String
     {
@@ -276,6 +285,20 @@ struct CursorAppAuthStore: CursorAppAuthSessionProviding {
         // Preserve an unusable session on decryption failure so stale persisted app auth cannot replace it.
         return CursorAppAuthSession(accessToken: accessToken.hasPrefix("cursor-safe-storage:") ? "" : accessToken)
     }
+
+    #if os(macOS)
+    package func accessTokenFingerprintState() -> CursorAppAuthFingerprintState {
+        guard FileManager.default.fileExists(atPath: self.dbPath) else { return .absent }
+        do {
+            guard let token = try self.accessToken()?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !token.isEmpty else { return .absent }
+            let hash = SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
+            return .present(hash)
+        } catch {
+            return .unavailable
+        }
+    }
+    #endif
 
     private func accessToken() throws -> String? {
         do {

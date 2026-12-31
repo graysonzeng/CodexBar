@@ -584,7 +584,7 @@ public enum CookieHeaderCache {
 
     /// Clears only while the cache still matches the entry that produced a failed asynchronous refresh.
     @discardableResult
-    static func clearIfCurrent(
+    package static func clearIfCurrent(
         provider: UsageProvider,
         scope: Scope? = nil,
         expected: Entry?,

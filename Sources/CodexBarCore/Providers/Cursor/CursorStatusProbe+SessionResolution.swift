@@ -229,7 +229,7 @@ extension CursorStatusProbe {
     }
 
     #if os(macOS)
-    private static let appAuthSourceLabel = "Cursor.app local auth"
+    package static let appAuthSourceLabel = "Cursor.app local auth"
 
     private func fetchPreferredAppSession<Value: Sendable>(
         context: AppSessionFetchContext<Value>) async throws -> AppSessionFetchResult<Value>

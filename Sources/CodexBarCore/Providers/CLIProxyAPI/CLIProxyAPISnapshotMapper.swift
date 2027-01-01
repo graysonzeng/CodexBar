@@ -5,7 +5,8 @@ enum CLIProxyAPISnapshotMapper {
     private static let weeklyWindowMinutes = 7 * 24 * 60
     private static let dailyWindowMinutes = 24 * 60
 
-    /// Provider-specific by design: CLIProxyAPI groups upstream Codex, Claude, Grok, Gemini, and Antigravity auth kinds.
+    /// Provider-specific by design: CLIProxyAPI groups upstream Codex, Claude, Grok, Gemini, and Antigravity
+    /// auth kinds.
     private static let displayOrder: [CLIProxyAPIAuthKind] = [
         .codex,
         .claude,

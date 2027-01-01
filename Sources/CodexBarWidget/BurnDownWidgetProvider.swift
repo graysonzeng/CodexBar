@@ -59,6 +59,7 @@ enum BurnProviderChoice: String, AppEnum {
     case grok
     case groq
     case llmproxy
+    case cliproxyapi
     case litellm
     case bifrost
     case aixy
@@ -180,6 +181,7 @@ enum BurnProviderChoice: String, AppEnum {
         .grok: DisplayRepresentation(title: "Grok"),
         .groq: DisplayRepresentation(title: "Groq"),
         .llmproxy: DisplayRepresentation(title: "LLM Proxy"),
+        .cliproxyapi: DisplayRepresentation(title: "CLIProxyAPI"),
         .litellm: DisplayRepresentation(title: "LiteLLM"),
         .bifrost: DisplayRepresentation(title: "Bifrost"),
         .aixy: DisplayRepresentation(title: "Aixy"),
